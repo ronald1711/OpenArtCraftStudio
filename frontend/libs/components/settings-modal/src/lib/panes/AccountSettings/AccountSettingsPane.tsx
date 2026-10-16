@@ -2,6 +2,8 @@ import { ArtcraftAccountBlock } from "./ArtcraftAccountBlock";
 import { ProviderAccountBlock } from "./ProviderAccountBlock";
 import { GrokGetCredentialInfo, MidjourneyGetCredentialInfo } from "@storyteller/tauri-api";
 
+import { OpenRouterKeyBlock } from "./OpenRouterKeyBlock";
+
 interface AccountSettingsPaneProps {
   globalAccountLogoutCallback: () => void;
 }
@@ -26,6 +28,8 @@ export const AccountSettingsPane = ({
         commandPrefix="midjourney"
         getCredentialInfo={MidjourneyGetCredentialInfo}
       />
+      <hr className="border-ui-panel-border" />
+      <OpenRouterKeyBlock />
     </div>
   );
 };
