@@ -1,5 +1,8 @@
+import { GalleryModal, type GalleryItem } from "@storyteller/ui-gallery-modal";
+import { useLocalGenerations } from "@storyteller/tauri-api";
+import { localGenerationsToGalleryItems } from "@storyteller/ui-generation-list";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Rule = { type: string; values?: (string | number)[] };
 type Model = {
@@ -70,6 +73,16 @@ export function sanitizeVideoSettings(model: Model, saved: Settings) {
 }
 
 export function DynamicVideoModels() {
+  const localImages = useLocalGenerations();
+  const localItems = useMemo(
+    () => localGenerationsToGalleryItems(localImages),
+    [localImages],
+  );
+  const [libraryRole, setLibraryRole] = useState<string | null>(null);
+  const [librarySelection, setLibrarySelection] = useState<string[]>([]);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+
   const [models, setModels] = useState<Model[]>([]),
     [selected, setSelected] = useState(""),
     [scope, setScope] = useState(""),
@@ -227,6 +240,7 @@ export function DynamicVideoModels() {
       });
       return;
     }
+    const targetModel = selectedRef.current;
     try {
       if (
         file.size > 20 * 1024 * 1024 ||
@@ -237,15 +251,48 @@ export function DynamicVideoModels() {
         imageOrientation: "from-image",
       });
       bitmap.close();
-      const reader = new FileReader();
-      reader.onload = () =>
-        setFrames((old) => ({ ...old, [role]: String(reader.result) }));
-      reader.onerror = () => setError("Could not read frame image");
-      reader.readAsDataURL(file);
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error("Could not read frame image"));
+        reader.readAsDataURL(file);
+      });
+      if (selectedRef.current !== targetModel)
+        throw new Error("Model changed; select the frame again.");
+      setFrames((old) => ({ ...old, [role]: data }));
+      return true;
     } catch (e) {
       setError(String(e));
+      return false;
     }
   }
+  async function useLibraryFrame(items: GalleryItem[]) {
+    const item = items[0],
+      role = libraryRole;
+    if (!item || !role) return;
+    setLibraryBusy(true);
+    setLibraryError("");
+    try {
+      if (!item.fullImage) throw new Error("This image has no full-size file.");
+      const response = await fetch(item.fullImage);
+      if (!response.ok)
+        throw new Error(
+          "Cannot read the library image. Try downloading it and using Choose File.",
+        );
+      const blob = await response.blob();
+      if (!(await frame(role, new File([blob], item.id, { type: blob.type }))))
+        throw new Error(
+          "Could not use this image. Choose a valid PNG, JPEG or WebP under 20 MB.",
+        );
+      setLibraryRole(null);
+      setLibrarySelection([]);
+    } catch (e) {
+      setLibraryError(String(e));
+    } finally {
+      setLibraryBusy(false);
+    }
+  }
+
   async function submit() {
     setBusy(true);
     setError("");
@@ -445,7 +492,7 @@ export function DynamicVideoModels() {
             {model.supported_frame_images
               ?.filter((r) => ["first_frame", "last_frame"].includes(r))
               .map((role) => (
-                <label key={role} className="block">
+                <div key={role} className="block">
                   {role.replaceAll("_", " ")}
                   <input
                     className="block max-w-full"
@@ -453,6 +500,18 @@ export function DynamicVideoModels() {
                     accept="image/png,image/jpeg,image/webp"
                     onChange={(e) => void frame(role, e.target.files?.[0])}
                   />
+                  <button
+                    type="button"
+                    className={controls}
+                    onClick={() => {
+                      setLibraryRole(role);
+                      setLibrarySelection([]);
+                      setLibraryError("");
+                    }}
+                  >
+                    Choose {role === "first_frame" ? "first" : "last"} frame
+                    from library
+                  </button>
                   {frames[role] && (
                     <>
                       <img
@@ -468,7 +527,7 @@ export function DynamicVideoModels() {
                       </button>
                     </>
                   )}
-                </label>
+                </div>
               ))}
           </div>
           <label className="block">
@@ -537,6 +596,31 @@ export function DynamicVideoModels() {
           </article>
         ))}
       </div>
+      <GalleryModal
+        isOpen={libraryRole !== null}
+        onClose={() => {
+          if (!libraryBusy) setLibraryRole(null);
+        }}
+        mode="select"
+        forceFilter="image"
+        localItems={localItems}
+        allowLocalSelection
+        maxSelections={1}
+        selectedItemIds={librarySelection}
+        onSelectItem={(id) =>
+          setLibrarySelection((old) => (old.includes(id) ? [] : [id]))
+        }
+        onUseSelected={(items) => void useLibraryFrame(items)}
+        useSelectedLoading={libraryBusy}
+      />
+      {libraryError && (
+        <div
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-[10000] max-w-lg -translate-x-1/2 rounded border bg-ui-controls p-3 text-base-fg"
+        >
+          {libraryError}
+        </div>
+      )}
     </section>
   );
 }

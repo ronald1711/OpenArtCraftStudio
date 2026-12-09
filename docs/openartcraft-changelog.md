@@ -1,5 +1,12 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Library video frames
+
+- Added separate library pickers for first and last video frames, including local generations.
+- Selected full-size images use the same format, size and decode checks as file uploads.
+- One selection per frame; previews and removal remain available. No generation is started by choosing a frame.
+- Validation: frontend and native builds passed; installed Mac app successfully loaded two different local library images into the first/last-frame previews for Veo 3.1 Fast. No paid video generation was submitted.
+
 ## 2026-12-09 — Provider video generation
 
 - Added live video model discovery, search, favorites, per-connection default and saved capability-backed settings.
