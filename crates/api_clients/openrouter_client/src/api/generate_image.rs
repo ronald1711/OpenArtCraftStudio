@@ -175,9 +175,6 @@ pub async fn generate_image(args: GenerateImageArgs<'_>) -> Result<OpenRouterIma
 }
 
 fn gateway_body(request: &OpenRouterImageRequest) -> Result<serde_json::Value, OpenRouterError> {
-  if !request.input_references.is_empty() {
-    return Err(OpenRouterError::BadResponse("This gateway supports text-to-image only; reference images are not forwarded. Use direct OpenRouter for references.".into()));
-  }
   let ratio = serde_json::to_value(request.aspect_ratio).unwrap_or_default();
   let ratio = ratio.as_str().unwrap_or("1:1");
   let (w, h) = ratio.split_once(':').and_then(|(w,h)| Some((w.parse::<u32>().ok()?,h.parse::<u32>().ok()?))).unwrap_or((1,1));
@@ -185,6 +182,10 @@ fn gateway_body(request: &OpenRouterImageRequest) -> Result<serde_json::Value, O
   let width = ((side * w / w.max(h)) / 8).max(1) * 8;
   let height = ((side * h / w.max(h)) / 8).max(1) * 8;
   let mut body = serde_json::json!({"model": request.model, "prompt": request.prompt, "n": request.n.unwrap_or(1), "size": format!("{width}x{height}"), "response_format": "b64_json"});
+  if !request.input_references.is_empty() {
+    body["input_references"] = serde_json::to_value(&request.input_references)
+      .map_err(|error| OpenRouterError::BadResponse(error.to_string()))?;
+  }
   if let Some(quality) = request.quality { body["quality"] = serde_json::to_value(quality).unwrap_or_default(); }
   Ok(body)
 }
@@ -254,7 +255,23 @@ mod tests {
     assert_eq!(body["model"], "openrouter/google/test");
     assert_eq!(body["response_format"], "b64_json");
     let with_reference = OpenRouterImageRequest { input_references: vec![OpenRouterInputReference::from_url("https://example.com/image.png")], ..request };
-    assert!(gateway_body(&with_reference).is_err());
+    assert_eq!(gateway_body(&with_reference).unwrap()["input_references"][0]["image_url"]["url"], "https://example.com/image.png");
+  }
+
+  #[tokio::test]
+  async fn reference_images_reach_both_gateway_and_direct_endpoints() {
+    for gateway in [false, true] {
+      let (base, seen) = serve_once("200 OK", json!({"data":[{"b64_json":STANDARD.encode(b"png")}]}).to_string()).await;
+      let endpoint = if gateway { format!("{base}/v1/images/generations") } else { base };
+      let references = vec![OpenRouterInputReference::from_url("data:image/png;base64,cG5n"), OpenRouterInputReference::from_url("https://example.com/second.png")];
+      let request = OpenRouterImageRequest { model: "google/gemini-2.5-flash-image".into(), prompt: "Combine the references".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: references.clone() };
+      let key = OpenRouterApiKey::from_str("test-key");
+      generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&endpoint) }).await.unwrap();
+      let raw = seen.lock().unwrap().clone();
+      let body: serde_json::Value = serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+      assert_eq!(body["input_references"], serde_json::to_value(references).unwrap());
+      assert!(raw.starts_with(if gateway { "POST /v1/images/generations " } else { "POST /images " }));
+    }
   }
 
   #[test]
