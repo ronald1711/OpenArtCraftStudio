@@ -233,8 +233,7 @@ export function CostBreakdownModal({ activeTabId }: CostBreakdownModalProps) {
     : creditsPerGeneration * storeData.generationCount;
 
   // Convert credits to USD first (1 credit = $0.01), then to selected currency
-  const usdAmount = (totalCredits ?? 0) * 0.01;
-  const formattedPrice = formatPrice(usdAmount);
+  const formattedPrice = totalCredits == null ? "Unknown" : formatPrice(totalCredits * 0.01);
 
   // Select options formatted for the Select component
   const selectOptions = currencyOptions.map((o) => ({
