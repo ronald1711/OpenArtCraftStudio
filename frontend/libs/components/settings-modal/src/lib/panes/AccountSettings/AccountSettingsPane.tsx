@@ -1,10 +1,10 @@
 import { ApiUsage } from "./ApiUsage";
-import { GatewaySettings } from "./GatewaySettings";
+import { ProviderConnections } from "./ProviderConnections";
 import { ArtcraftAccountBlock } from "./ArtcraftAccountBlock";
 import { ProviderAccountBlock } from "./ProviderAccountBlock";
 import { GrokGetCredentialInfo, MidjourneyGetCredentialInfo } from "@storyteller/tauri-api";
 
-import { OpenRouterKeyBlock } from "./OpenRouterKeyBlock";
+
 
 interface AccountSettingsPaneProps {
   globalAccountLogoutCallback: () => void;
@@ -31,8 +31,7 @@ export const AccountSettingsPane = ({
         getCredentialInfo={MidjourneyGetCredentialInfo}
       />
       <hr className="border-ui-panel-border" />
-      <GatewaySettings />
-      <OpenRouterKeyBlock />
+      <ProviderConnections />
       <hr className="border-ui-panel-border" />
       <ApiUsage />
     </div>

@@ -47,6 +47,15 @@ impl ProviderCredentialLoadingCache {
     &self,
     key: ProviderCredentialKey,
   ) -> Result<Option<ProviderCredentialPayload>, ProviderCredentialLoadingCacheError> {
+    if key == ProviderCredentialKey::OpenRouterApiKey {
+      let config = crate::core::commands::providers::gateway_config_command::GatewayConfig::load(&self.app_data_root)
+        .map_err(|_| ProviderCredentialLoadingCacheError::TypeMismatch)?;
+      if !config.provider_id.is_empty() {
+        return crate::core::state::provider_profiles::key_for(self.app_data_root.path(), &config)
+          .map(|key| key.map(|key| ProviderCredentialPayload::ApiKey(ApiKeyData::from_str(&key))))
+          .map_err(|_| ProviderCredentialLoadingCacheError::TypeMismatch);
+      }
+    }
     // Check cache first.
     {
       let cache = self.inner.read()

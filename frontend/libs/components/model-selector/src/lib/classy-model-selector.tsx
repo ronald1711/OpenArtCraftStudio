@@ -313,7 +313,7 @@ export function ClassyModelSelector({
         >
           {selectedModel.getProviders().map((provider) => (
             <option key={provider} value={provider}>
-              {provider === GenerationProvider.OpenRouter ? "OpenRouter / Gateway" : getProviderDisplayName(provider)}
+              {provider === GenerationProvider.OpenRouter ? "Configured provider" : getProviderDisplayName(provider)}
             </option>
           ))}
         </select>

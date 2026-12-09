@@ -275,6 +275,8 @@ pub fn run() {
     provider_list_command,
     crate::core::commands::providers::gateway_config_command::gateway_config_command,
     crate::core::commands::providers::api_usage_command::api_usage_command,
+    crate::core::commands::providers::provider_profiles_command::provider_profiles_command,
+    crate::core::commands::providers::provider_catalog_command::provider_catalog_command,
     provider_set_api_key_command,
     grok_clear_credentials_command,
     grok_get_credential_info_command,

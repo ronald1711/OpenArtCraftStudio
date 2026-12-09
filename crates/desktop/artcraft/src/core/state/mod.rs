@@ -12,3 +12,5 @@ pub mod task_database;
 pub mod task_database_version;
 pub mod window;
 pub mod api_usage;
+
+pub mod provider_profiles;

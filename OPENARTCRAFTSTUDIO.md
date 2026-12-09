@@ -43,3 +43,11 @@ Settings → Accounts → API usage shows provider-reported USD costs, a known t
 ## Branding
 
 The original OpenArtCraftStudio icon is in `assets/branding`; its prompt and attribution are recorded there and in NOTICE. The macOS icon, app header and About panel use the new artwork.
+
+## Provider catalog and connections
+
+Settings → Accounts → Provider connections loads the provider directory from `foisalislambd/all-ai-provider-list` on GitHub, caches it on this Mac, and offers a manual refresh. Search by name, slug or category. The catalog is discovery metadata, not a guarantee of image API compatibility. Generic chat API URLs are deliberately not turned into image endpoints automatically.
+
+Select a provider, enter its full compatible `/images/generations` endpoint, exact image model ID and its own API key. OpenRouter can use an empty endpoint for its native image API. Save a connection, then activate the saved connection. In Create Image choose **Configured provider**. The model override is the actual model sent, regardless of the model name shown by the base selector. The provider must support the requested options and base64 image responses; references additionally require `input_references`. Native non-compatible APIs require an adapter and are not implemented by importing their catalog entry.
+
+The existing connection is migrated without changing its destination or key. Each profile has a separate secret in a private local file; key material is never returned to the frontend. A changed endpoint requires a new key. Profiles cannot be changed while queued or running image requests exist. Catalog refresh never changes saved connections. Usage rows identify the selected profile.

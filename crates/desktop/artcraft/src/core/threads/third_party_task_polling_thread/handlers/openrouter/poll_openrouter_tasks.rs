@@ -117,7 +117,7 @@ fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCre
   }
   let usage_root = root.path().to_path_buf();
   let model = requests.first().map(|r| r.model.clone()).unwrap_or_default();
-  let connection = if config.endpoint.is_empty() { "OpenRouter direct" } else { "Gateway" }.to_string();
+  let connection = if !config.provider_id.is_empty() { config.provider_id.clone() } else if config.endpoint.is_empty() { "OpenRouter direct".into() } else { "Gateway".into() };
   let prompt = requests.first().map(|r| r.prompt.clone()).unwrap_or_default();
   let (jobs, job_id) = (jobs.clone(), job_id.to_string());
   tauri::async_runtime::spawn(async move {

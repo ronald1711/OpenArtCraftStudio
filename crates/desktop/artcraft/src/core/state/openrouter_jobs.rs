@@ -69,6 +69,10 @@ struct SavedImage {
 }
 
 impl OpenRouterJobs {
+  pub fn has_pending_requests(&self) -> bool {
+    self.with(|jobs| jobs.values().any(|job| matches!(job, OpenRouterJobState::Queued(_) | OpenRouterJobState::Running))).unwrap_or(true)
+  }
+
   /// Jobs whose finished images are saved under the app's state folder.
   pub fn saved_in(app_data_root: &AppDataRoot) -> Self {
     let results_dir = app_data_root.state_dir().path().join(RESULTS_DIRNAME);

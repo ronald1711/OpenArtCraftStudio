@@ -4,6 +4,8 @@ use tauri::State;
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 pub struct GatewayConfig {
+  #[serde(default)]
+  pub provider_id: String,
   pub endpoint: String,
   pub model_prefix: String,
   pub model_override: String,
@@ -18,7 +20,15 @@ impl GatewayConfig {
     config.validate()?;
     Ok(config)
   }
-  fn validate(&self) -> Result<(), String> {
+  pub fn save(&self, root: &AppDataRoot) -> Result<(), String> {
+    use std::io::Write;
+    self.validate()?;
+    let mut file = tempfile::NamedTempFile::new_in(root.path()).map_err(|_| "Cannot create settings file")?;
+    file.write_all(&serde_json::to_vec_pretty(self).map_err(|_| "Cannot encode settings")?).map_err(|_| "Cannot write settings")?;
+    file.persist(root.path().join("gateway.json")).map_err(|_| "Cannot save settings")?;
+    Ok(())
+  }
+  pub fn validate(&self) -> Result<(), String> {
     if self.endpoint.is_empty() { return Ok(()); }
     let url = url::Url::parse(&self.endpoint).map_err(|_| "Enter an absolute gateway URL")?;
     let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
