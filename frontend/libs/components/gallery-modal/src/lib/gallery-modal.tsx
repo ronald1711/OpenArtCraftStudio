@@ -3135,6 +3135,7 @@ export const GalleryModal = React.memo(
                               >
                                 {filteredItems.map((item) => (
                                   <GalleryDraggableItem
+                                    allowLocalSelection={allowLocalSelection}
                                     key={item.id}
                                     item={item}
                                     mode={mode}
@@ -3294,6 +3295,7 @@ export const GalleryModal = React.memo(
                               >
                                 {filteredItems.map((item) => (
                                   <GalleryDraggableItem
+                                    allowLocalSelection={allowLocalSelection}
                                     key={item.id}
                                     item={item}
                                     mode={mode}
@@ -3443,6 +3445,7 @@ export const GalleryModal = React.memo(
                                 >
                                   {filteredItems.map((item) => (
                                     <GalleryDraggableItem
+                                    allowLocalSelection={allowLocalSelection}
                                       key={item.id}
                                       item={item}
                                       mode={mode}

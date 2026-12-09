@@ -40,6 +40,7 @@ interface GalleryDraggableItemProps {
   /** Select mode: the item is already in the destination (e.g. the reference
    *  deck), so it's greyed out and can't be picked again. */
   disabled?: boolean;
+  allowLocalSelection?: boolean;
   onClick: () => void;
   onImageError: (e: React.SyntheticEvent<HTMLImageElement>) => void;
   /** Resolved prompt text for audio items — shown on the tile since audio has
@@ -69,6 +70,7 @@ export const GalleryDraggableItem: React.FC<GalleryDraggableItemProps> = ({
   activeFilter,
   selected,
   disabled = false,
+  allowLocalSelection = false,
   onClick,
   onImageError,
   audioPromptText,
@@ -102,7 +104,7 @@ export const GalleryDraggableItem: React.FC<GalleryDraggableItemProps> = ({
   // Images kept on this computer have no library media token, so they can't be
   // picked or dragged onto library drop targets (references, scene, folders).
   const isLocal = isLocalGeneration(item.id);
-  const unpickable = disabled || (mode === "select" && isLocal);
+  const unpickable = disabled || (mode === "select" && isLocal && !allowLocalSelection);
   const [retryAttempt, setRetryAttempt] = useState(0);
   const [videoLoaded, setVideoLoaded] = useState(false);
 

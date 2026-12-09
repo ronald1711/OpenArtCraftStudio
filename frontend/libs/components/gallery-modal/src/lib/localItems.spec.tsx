@@ -33,6 +33,12 @@ describe("gallery tile in select mode", () => {
     expect(screen.queryByText("Added")).toBeNull();
   });
 
+  it("picks a local image when the consumer supports importing files", () => {
+    const onClick = renderSelectTile(LOCAL_ID, true);
+    fireEvent.click(screen.getByRole("button", { name: "tile" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
   it("picks a library item", () => {
     const onClick = renderSelectTile(LIBRARY_ID);
     fireEvent.click(screen.getByRole("button", { name: "tile" }));
@@ -66,12 +72,13 @@ function renderMenu(id: string) {
   );
 }
 
-function renderSelectTile(id: string) {
+function renderSelectTile(id: string, allowLocalSelection = false) {
   const onClick = vi.fn();
   render(
     <GalleryDraggableItem
       item={item(id)}
       mode="select"
+      allowLocalSelection={allowLocalSelection}
       activeFilter="image"
       selected={false}
       onClick={onClick}
