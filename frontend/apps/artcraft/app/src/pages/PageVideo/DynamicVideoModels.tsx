@@ -1,0 +1,542 @@
+import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState } from "react";
+
+type Rule = { type: string; values?: (string | number)[] };
+type Model = {
+  id: string;
+  name: string;
+  supported_frame_images?: string[];
+  required_input_modalities?: string[];
+  supported_tasks?: string[];
+  output_modalities?: {
+    type: string;
+    supported_parameters: Record<string, Rule>;
+  }[];
+  pricing_skus?: Record<string, string>;
+};
+type Job = {
+  id: string;
+  model: string;
+  prompt: string;
+  status: string;
+  error?: string;
+  asset_url?: string;
+  cost_usd?: number;
+  created: string;
+};
+type Settings = Record<string, string | number | boolean>;
+type Saved = {
+  favorites: string[];
+  defaults: Record<string, string>;
+  settings: Record<string, Settings>;
+};
+const storage = "openartcraft-video-menu-v1";
+function readSaved(): Saved {
+  try {
+    const v = JSON.parse(localStorage.getItem(storage) || "{}");
+    return {
+      favorites: v.favorites || [],
+      defaults: v.defaults || {},
+      settings: v.settings || {},
+    };
+  } catch {
+    return { favorites: [], defaults: {}, settings: {} };
+  }
+}
+const controls =
+  "rounded border border-ui-controls-border bg-ui-controls p-2 text-base-fg";
+export function videoRules(model?: Model) {
+  return (
+    model?.output_modalities?.find((m) => m.type === "video")
+      ?.supported_parameters || {}
+  );
+}
+export function sanitizeVideoSettings(model: Model, saved: Settings) {
+  const caps = videoRules(model);
+  return Object.fromEntries(
+    Object.entries(saved || {}).filter(
+      ([key, value]) =>
+        caps[key] &&
+        (caps[key].values
+          ? caps[key].values!.includes(value as string | number)
+          : key === "generate_audio"
+            ? typeof value === "boolean"
+            : key === "seed" &&
+              typeof value === "number" &&
+              Number.isSafeInteger(value) &&
+              value >= 0),
+    ),
+  );
+}
+
+export function DynamicVideoModels() {
+  const [models, setModels] = useState<Model[]>([]),
+    [selected, setSelected] = useState(""),
+    [scope, setScope] = useState(""),
+    [provider, setProvider] = useState("");
+  const [saved, setSaved] = useState<Saved>(readSaved),
+    [params, setParams] = useState<Settings>({}),
+    [query, setQuery] = useState(""),
+    [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [prompt, setPrompt] = useState(""),
+    [frames, setFrames] = useState<Record<string, string>>({}),
+    [jobs, setJobs] = useState<Job[]>([]),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [loading, setLoading] = useState(false);
+  const selectedRef = useRef(selected),
+    scopeRef = useRef(scope),
+    savedRef = useRef(saved),
+    polling = useRef(false),
+    mounted = useRef(true);
+  selectedRef.current = selected;
+  savedRef.current = saved;
+  useEffect(() => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(saved));
+    } catch {
+      /* Keep working for this session. */
+    }
+  }, [saved]);
+  async function load() {
+    setLoading(true);
+    try {
+      const config = await invoke<{
+        provider_id: string;
+        endpoint: string;
+        model_prefix: string;
+      }>("gateway_config_command");
+      if (config.endpoint && config.model_prefix !== "openrouter/")
+        throw new Error(
+          "Activate an OpenRouter connection in Settings → Accounts to use this video menu.",
+        );
+      const key = JSON.stringify([
+        config.provider_id,
+        config.endpoint,
+        config.model_prefix,
+      ]);
+      const catalog = await invoke<{ data: Model[] }>("video_models_command");
+      const rows = catalog.data.filter(
+        (m) =>
+          m.output_modalities?.some((m) => m.type === "video") &&
+          (!m.supported_tasks || m.supported_tasks.includes("generate")) &&
+          !m.required_input_modalities?.some(
+            (t) => !["text", "image"].includes(t),
+          ) &&
+          (!m.required_input_modalities?.includes("image") ||
+            m.supported_frame_images?.length),
+      );
+      if (!mounted.current) return;
+      if (scopeRef.current !== key) setFrames({});
+      const id =
+        scopeRef.current === key
+          ? selectedRef.current
+          : savedRef.current.defaults[key] || "";
+      const model = rows.find((m) => m.id === id);
+      setModels(rows);
+      setScope(key);
+      scopeRef.current = key;
+      setSelected(model ? id : "");
+      setParams(
+        model
+          ? sanitizeVideoSettings(
+              model,
+              savedRef.current.settings[`${key}:${id}`],
+            )
+          : {},
+      );
+      setProvider(
+        config.endpoint ? "OpenRouter via gateway" : "OpenRouter direct",
+      );
+      setError("");
+    } catch (e) {
+      if (mounted.current) {
+        setError(String(e));
+        setModels([]);
+        setSelected("");
+      }
+    } finally {
+      if (mounted.current) setLoading(false);
+    }
+  }
+  async function refreshJobs(refresh = true) {
+    if (polling.current) return;
+    polling.current = true;
+    try {
+      const result = await invoke<Job[]>("video_jobs_command", { refresh });
+      if (mounted.current) setJobs(result);
+    } catch (e) {
+      if (mounted.current) setError(String(e));
+    } finally {
+      polling.current = false;
+    }
+  }
+  useEffect(() => {
+    mounted.current = true;
+    void load();
+    void refreshJobs(false);
+    const timer = setInterval(() => void refreshJobs(), 30000);
+    const catalogTimer = setInterval(() => void load(), 300000);
+    const focus = () => {
+      void load();
+      void refreshJobs();
+    };
+    window.addEventListener("focus", focus);
+    return () => {
+      mounted.current = false;
+      clearInterval(timer);
+      clearInterval(catalogTimer);
+      window.removeEventListener("focus", focus);
+    };
+  }, []);
+  const model = models.find((m) => m.id === selected),
+    rules = videoRules(model),
+    key = `${scope}:${selected}`;
+  const filtered = models
+    .filter(
+      (m) =>
+        (!favoritesOnly || saved.favorites.includes(`${scope}:${m.id}`)) &&
+        `${m.name} ${m.id}`.toLowerCase().includes(query.toLowerCase()),
+    )
+    .sort(
+      (a, b) =>
+        Number(saved.favorites.includes(`${scope}:${b.id}`)) -
+          Number(saved.favorites.includes(`${scope}:${a.id}`)) ||
+        a.name.localeCompare(b.name),
+    );
+  const shown =
+    model && !filtered.some((m) => m.id === selected)
+      ? [model, ...filtered]
+      : filtered;
+  function update(
+    keyName: string,
+    value: string | number | boolean | undefined,
+  ) {
+    const next = { ...params };
+    if (value === undefined) delete next[keyName];
+    else next[keyName] = value;
+    setParams(next);
+    setSaved((old) => ({ ...old, settings: { ...old.settings, [key]: next } }));
+  }
+  async function frame(role: string, file?: File) {
+    if (!file) {
+      setFrames((old) => {
+        const next = { ...old };
+        delete next[role];
+        return next;
+      });
+      return;
+    }
+    try {
+      if (
+        file.size > 20 * 1024 * 1024 ||
+        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
+      )
+        throw new Error("Choose PNG, JPEG or WebP under 20 MB.");
+      const bitmap = await createImageBitmap(file, {
+        imageOrientation: "from-image",
+      });
+      bitmap.close();
+      const reader = new FileReader();
+      reader.onload = () =>
+        setFrames((old) => ({ ...old, [role]: String(reader.result) }));
+      reader.onerror = () => setError("Could not read frame image");
+      reader.readAsDataURL(file);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      await invoke<Job>("video_submit_command", {
+        request: {
+          model: selected,
+          prompt,
+          parameters: params,
+          frames: Object.entries(frames).map(([frame_type, url]) => ({
+            frame_type,
+            url,
+          })),
+        },
+      });
+      await refreshJobs(false);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-10 pt-16 text-base-fg">
+      <h1 className="text-xl font-semibold">Video models</h1>
+      <p className="text-sm">
+        {provider}. Choose a model, describe your clip and optionally add
+        supported frames. API charges apply.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          className={controls}
+          type="search"
+          aria-label="Search video models"
+          placeholder="Search name or model ID"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={favoritesOnly}
+            onChange={(e) => setFavoritesOnly(e.target.checked)}
+          />{" "}
+          Favorites only
+        </label>
+        <button
+          className={controls}
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          Refresh models
+        </button>
+        <span role="status">
+          {loading
+            ? "Loading models…"
+            : `${models.length} generation models · ${filtered.length} matches`}
+        </span>
+      </div>
+      <label className="block">
+        Provider video model
+        <select
+          className={`${controls} mt-1 block w-full`}
+          value={selected}
+          onChange={(e) => {
+            const m = models.find((m) => m.id === e.target.value);
+            setSelected(e.target.value);
+            setFrames({});
+            setParams(
+              m
+                ? sanitizeVideoSettings(m, saved.settings[`${scope}:${m.id}`])
+                : {},
+            );
+          }}
+        >
+          <option value="">Choose a video model</option>
+          {shown.map((m) => (
+            <option key={m.id} value={m.id}>
+              {saved.favorites.includes(`${scope}:${m.id}`) ? "★ " : ""}
+              {m.name} · {provider}
+            </option>
+          ))}
+        </select>
+      </label>
+      {model && (
+        <>
+          <div className="flex gap-2">
+            <button
+              className={controls}
+              aria-pressed={saved.favorites.includes(key)}
+              onClick={() =>
+                setSaved((old) => ({
+                  ...old,
+                  favorites: old.favorites.includes(key)
+                    ? old.favorites.filter((v) => v !== key)
+                    : [...old.favorites, key],
+                }))
+              }
+            >
+              {saved.favorites.includes(key) ? "★ Favorited" : "☆ Favorite"}
+            </button>
+            <button
+              className={controls}
+              onClick={() =>
+                setSaved((old) => ({
+                  ...old,
+                  defaults: {
+                    ...old.defaults,
+                    [scope]: old.defaults[scope] === selected ? "" : selected,
+                  },
+                }))
+              }
+            >
+              {saved.defaults[scope] === selected
+                ? "Clear default"
+                : "Set as default"}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {Object.entries(rules)
+              .filter(
+                ([k, r]) =>
+                  [
+                    "resolution",
+                    "aspect_ratio",
+                    "duration",
+                    "quality",
+                    "size",
+                  ].includes(k) && r.values,
+              )
+              .map(([k, r]) => (
+                <label key={k}>
+                  {k.replaceAll("_", " ")}
+                  <select
+                    className={`${controls} block`}
+                    value={String(params[k] ?? "")}
+                    onChange={(e) =>
+                      update(
+                        k,
+                        e.target.value === ""
+                          ? undefined
+                          : r.values!.find((v) => String(v) === e.target.value),
+                      )
+                    }
+                  >
+                    <option value="">Provider default</option>
+                    {r.values!.map((v) => (
+                      <option key={String(v)} value={String(v)}>
+                        {String(v)}
+                        {k === "duration" ? " seconds" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            {rules.generate_audio && (
+              <label>
+                Audio
+                <select
+                  className={`${controls} block`}
+                  value={String(params.generate_audio ?? "")}
+                  onChange={(e) =>
+                    update(
+                      "generate_audio",
+                      e.target.value === ""
+                        ? undefined
+                        : e.target.value === "true",
+                    )
+                  }
+                >
+                  <option value="">Provider default</option>
+                  <option value="true">On</option>
+                  <option value="false">Off</option>
+                </select>
+              </label>
+            )}
+            {rules.seed && (
+              <label>
+                Seed (optional)
+                <input
+                  className={`${controls} block w-36`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={String(params.seed ?? "")}
+                  onChange={(e) =>
+                    update(
+                      "seed",
+                      e.target.value ? Number(e.target.value) : undefined,
+                    )
+                  }
+                />
+              </label>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-4">
+            {model.supported_frame_images
+              ?.filter((r) => ["first_frame", "last_frame"].includes(r))
+              .map((role) => (
+                <label key={role} className="block">
+                  {role.replaceAll("_", " ")}
+                  <input
+                    className="block max-w-full"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => void frame(role, e.target.files?.[0])}
+                  />
+                  {frames[role] && (
+                    <>
+                      <img
+                        src={frames[role]}
+                        className="h-24 max-w-40 object-contain"
+                        alt={role}
+                      />
+                      <button
+                        className={controls}
+                        onClick={() => void frame(role)}
+                      >
+                        Remove frame
+                      </button>
+                    </>
+                  )}
+                </label>
+              ))}
+          </div>
+          <label className="block">
+            Video prompt
+            <textarea
+              className={`${controls} mt-1 block min-h-28 w-full`}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              placeholder="Describe the action, camera movement and atmosphere…"
+            />
+          </label>
+          <button
+            className={controls}
+            disabled={busy || !prompt.trim()}
+            onClick={() => void submit()}
+          >
+            {busy ? "Submitting once…" : "Generate video"}
+          </button>
+          <p className="text-xs">
+            {model.id}. Settings are remembered. Model availability and allowed
+            setting combinations depend on your provider. Editing, extension,
+            audio inputs and general reference-to-video are not exposed here.
+          </p>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="rounded border p-3">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Local videos and tasks</h2>
+        <button className={controls} onClick={() => void refreshJobs()}>
+          Refresh status
+        </button>
+      </div>
+      <p className="text-xs">
+        Status refreshes every 30 seconds while this page is open. Reopening
+        resumes existing jobs without resubmitting. Files are saved under
+        ~/OpenArtCraftStudio/video_generations.
+      </p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {jobs.map((job) => (
+          <article
+            key={job.id}
+            className="space-y-2 rounded border border-ui-controls-border p-3"
+          >
+            <h3>{job.model}</h3>
+            <p role="status">
+              {job.status}
+              {job.cost_usd != null
+                ? ` · $${job.cost_usd.toFixed(4)}`
+                : " · cost unknown"}
+            </p>
+            {job.asset_url && (
+              <video
+                controls
+                preload="metadata"
+                src={job.asset_url}
+                className="w-full"
+              />
+            )}
+            <p className="whitespace-pre-wrap text-sm">{job.prompt}</p>
+            {job.error && <p role="alert">{job.error}</p>}
+            <p className="break-all text-xs">{job.id}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}

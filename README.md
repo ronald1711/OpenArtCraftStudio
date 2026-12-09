@@ -2,10 +2,11 @@
 
 <img src="assets/branding/openartcraftstudio.png" alt="OpenArtCraftStudio icon" width="128" />
 
-A personal macOS fork of [ArtCraft](https://github.com/storytold/artcraft), with image generation through your own OpenRouter API key or a compatible 9router gateway. It installs as a separate desktop app and keeps its data separate from ArtCraft.
+A personal macOS fork of [ArtCraft](https://github.com/storytold/artcraft), with image and video generation through your own OpenRouter API key or a compatible 9router gateway. It installs as a separate desktop app and keeps its data separate from ArtCraft.
 
 ## What this fork adds
 
+- **Live video model menu:** search, favorites and saved settings for OpenRouter video generation; submit, resume status checks and save finished MP4 files locally. Supported first/last frames, audio and duration controls follow each model. See [video setup and scope](OPENARTCRAFTSTUDIO.md#dynamic-video-models).
 - **Live image model menu:** discover models from OpenRouter's image catalog, search names or IDs, mark favorites and choose a default for each connection.
 - **Model-specific settings:** resolution, aspect ratio, quality, output format, background, image count and seed appear only when advertised by the model. Settings are remembered per model and connection and checked again before generation.
 - **Reference images:** use uploads or locally generated images from Select Image. The selected model controls reference limits. Local OpenRouter uploads validate raster files and normalize JPEG orientation.
@@ -28,7 +29,7 @@ The catalog refreshes when the app regains focus, every five minutes and through
 - The dynamic capability menu currently supports the **active OpenRouter connection**, directly or through the configured 9router route. Other providers retain manual model configuration and supported model discovery.
 - 9router requires a compatible image adapter. The deployment described in the guide uses a pinned patch for reference images and exact model settings; stock installations are not assumed compatible.
 - Only raster-output models are offered in this menu. Chat models and models that only read images are not image generators.
-- Other upstream image, video and 3D tools keep their own account/provider requirements. This fork does not make all upstream tools work through OpenRouter.
+- Other upstream tools, including the standard video interface and 3D tools, keep their own account/provider requirements. This fork does not make all upstream tools work through OpenRouter.
 - API billing is separate from ChatGPT or Claude subscriptions. No offline model is installed by this integration.
 - Data and credentials live under `~/OpenArtCraftStudio`. Never commit credentials, private endpoints or generated user content.
 

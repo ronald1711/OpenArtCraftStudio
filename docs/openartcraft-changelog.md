@@ -1,5 +1,14 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Provider video generation
+
+- Added live video model discovery, search, favorites, per-connection default and saved capability-backed settings.
+- Added text-to-video and first/last-frame generation through direct OpenRouter or the active 9router connection.
+- Added durable submission records, status polling and local MP4 download/playback. Reopening the panel resumes known jobs; submission is never retried automatically.
+- Added exact-origin/path checks for credentialed polling and downloads, reference-role validation and per-task reported costs.
+- Added a pinned 9router binary-content adapter patch plus a no-network test script. Existing standard video tools remain available separately.
+- Validation: Rust model/security/mock polling-and-download tests (3 passed), frontend settings test (1 passed), production frontend/native builds, mocked 9router binary transfer, and a real read-only gateway request for a nonexistent job returning the expected upstream 404. Native Mac verification covered 26 catalog models, Veo search, duration/frame controls, favorites/default restoration and switching to the existing video tools. No paid generation.
+
 ## 2026-12-09 — Dynamic image models and reference handling
 
 ### Added

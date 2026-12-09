@@ -1,3 +1,4 @@
+import { DynamicVideoModels } from "./DynamicVideoModels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { JobContextType } from "@storyteller/common";
 import {
@@ -56,6 +57,7 @@ interface ImageToVideoProps {
 }
 
 const ImageToVideo = ({ imageMediaId, imageUrl }: ImageToVideoProps) => {
+  const [liveVideo,setLiveVideo]=useState(true);
   const imageToVideoModelList = useImageToVideoPageModelList();
   const startBatch = useImageToVideoStore((s) => s.startBatch);
   const completeBatch = useImageToVideoStore((s) => s.completeBatch);
@@ -181,7 +183,9 @@ const ImageToVideo = ({ imageMediaId, imageUrl }: ImageToVideoProps) => {
   }, []);
 
   return (
-    <DesktopCreatePageShell
+    <>
+    <div className="fixed right-4 top-16 z-30"><button className="rounded border border-ui-controls-border bg-ui-controls p-2 text-base-fg" onClick={()=>setLiveVideo(v=>!v)}>{liveVideo ? "Standard video tools" : "Provider video models"}</button></div>
+    {liveVideo ? <DynamicVideoModels/> : <DesktopCreatePageShell
       hasContent={hasContent}
       emptyStateTitle="Create Video"
       emptyStateSubtitle="Choose an image, add a prompt, then generate"
@@ -245,7 +249,8 @@ const ImageToVideo = ({ imageMediaId, imageUrl }: ImageToVideoProps) => {
           <HelpMenuButton />
         </>
       }
-    />
+    />}
+    </>
   );
 };
 
