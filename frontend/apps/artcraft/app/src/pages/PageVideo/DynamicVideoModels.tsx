@@ -8,6 +8,8 @@ type Rule = { type: string; values?: (string | number)[] };
 type Model = {
   id: string;
   name: string;
+  input_modalities?: { type: string }[];
+  description?: string;
   supported_frame_images?: string[];
   required_input_modalities?: string[];
   supported_tasks?: string[];
@@ -78,6 +80,7 @@ export function DynamicVideoModels() {
     () => localGenerationsToGalleryItems(localImages),
     [localImages],
   );
+  const [inputMode, setInputMode] = useState("frames");
   const [libraryRole, setLibraryRole] = useState<string | null>(null);
   const [librarySelection, setLibrarySelection] = useState<string[]>([]);
   const [libraryBusy, setLibraryBusy] = useState(false);
@@ -241,16 +244,27 @@ export function DynamicVideoModels() {
       return;
     }
     const targetModel = selectedRef.current;
+    const kind = role.startsWith("ref:") ? role.split(":")[1] : "image";
     try {
-      if (
-        file.size > 20 * 1024 * 1024 ||
-        !["image/png", "image/jpeg", "image/webp"].includes(file.type)
-      )
-        throw new Error("Choose PNG, JPEG or WebP under 20 MB.");
-      const bitmap = await createImageBitmap(file, {
-        imageOrientation: "from-image",
-      });
-      bitmap.close();
+      const allowed: Record<string, string[]> = {
+        image: ["image/png", "image/jpeg", "image/webp"],
+        video: ["video/mp4", "video/webm"],
+        audio: [
+          "audio/mpeg",
+          "audio/wav",
+          "audio/x-wav",
+          "audio/mp4",
+          "audio/ogg",
+        ],
+      };
+      if (file.size > 20 * 1024 * 1024 || !allowed[kind]?.includes(file.type))
+        throw new Error("Unsupported format or file larger than 20 MB.");
+      if (kind === "image") {
+        const bitmap = await createImageBitmap(file, {
+          imageOrientation: "from-image",
+        });
+        bitmap.close();
+      }
       const data = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result));
@@ -282,7 +296,7 @@ export function DynamicVideoModels() {
       const blob = await response.blob();
       if (!(await frame(role, new File([blob], item.id, { type: blob.type }))))
         throw new Error(
-          "Could not use this image. Choose a valid PNG, JPEG or WebP under 20 MB.",
+          "Could not use this material. Check the format and the 20 MB file limit.",
         );
       setLibraryRole(null);
       setLibrarySelection([]);
@@ -302,7 +316,21 @@ export function DynamicVideoModels() {
           model: selected,
           prompt,
           parameters: params,
-          frames: Object.entries(frames).map(([frame_type, url]) => ({
+          references:
+            inputMode === "references"
+              ? Object.entries(frames)
+                  .filter(([role]) => role.startsWith("ref:"))
+                  .map(([role, url]) => ({
+                    type: `${role.split(":")[1]}_url`,
+                    [`${role.split(":")[1]}_url`]: { url },
+                  }))
+              : [],
+          frames: (inputMode === "frames"
+            ? Object.entries(frames).filter(
+                ([role]) => !role.startsWith("ref:"),
+              )
+            : []
+          ).map(([frame_type, url]) => ({
             frame_type,
             url,
           })),
@@ -489,46 +517,150 @@ export function DynamicVideoModels() {
             )}
           </div>
           <div className="flex flex-wrap gap-4">
-            {model.supported_frame_images
-              ?.filter((r) => ["first_frame", "last_frame"].includes(r))
-              .map((role) => (
-                <div key={role} className="block">
-                  {role.replaceAll("_", " ")}
-                  <input
-                    className="block max-w-full"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => void frame(role, e.target.files?.[0])}
-                  />
-                  <button
-                    type="button"
-                    className={controls}
-                    onClick={() => {
-                      setLibraryRole(role);
-                      setLibrarySelection([]);
-                      setLibraryError("");
-                    }}
-                  >
-                    Choose {role === "first_frame" ? "first" : "last"} frame
-                    from library
-                  </button>
-                  {frames[role] && (
-                    <>
-                      <img
-                        src={frames[role]}
-                        className="h-24 max-w-40 object-contain"
-                        alt={role}
-                      />
-                      <button
-                        className={controls}
-                        onClick={() => void frame(role)}
-                      >
-                        Remove frame
-                      </button>
-                    </>
-                  )}
-                </div>
-              ))}
+            <div className="col-span-full space-y-3 rounded border border-ui-panel-border p-3">
+              <label className="block">
+                Video input
+                <select
+                  className={controls}
+                  value={inputMode}
+                  onChange={(e) => setInputMode(e.target.value)}
+                >
+                  <option value="frames">Start / end frames</option>
+                  <option value="references">Reference material</option>
+                </select>
+              </label>
+              {inputMode === "references" && (
+                <>
+                  <p>
+                    Guide the character, object, style or movement. Only
+                    references are sent in this mode. Support and limits vary by
+                    model/provider; input type availability alone does not
+                    guarantee reference support.
+                  </p>
+                  <p className="text-sm">{model.description}</p>
+                  <p>
+                    Up to 12 references; 20 MB per file and 60 MB total.
+                    Describe how to use each reference in your prompt.
+                  </p>
+                  {["image", "video", "audio"]
+                    .filter((kind) =>
+                      model.input_modalities?.some((m) => m.type === kind),
+                    )
+                    .map((kind) => (
+                      <div key={kind} className="space-y-2">
+                        <label className="block">
+                          Add {kind} reference
+                          <input
+                            type="file"
+                            aria-label={`Upload ${kind} reference`}
+                            accept={
+                              kind === "image"
+                                ? "image/png,image/jpeg,image/webp"
+                                : kind === "video"
+                                  ? "video/mp4,video/webm"
+                                  : "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg"
+                            }
+                            onChange={(e) => {
+                              if (e.target.files?.[0])
+                                void frame(
+                                  `ref:${kind}:${crypto.randomUUID()}`,
+                                  e.target.files[0],
+                                );
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          className={controls}
+                          onClick={() => {
+                            setLibraryRole(
+                              `ref:${kind}:${crypto.randomUUID()}`,
+                            );
+                            setLibrarySelection([]);
+                            setLibraryError("");
+                          }}
+                        >
+                          Choose {kind} reference from library
+                        </button>
+                      </div>
+                    ))}
+                  <div className="flex flex-wrap gap-3">
+                    {Object.entries(frames)
+                      .filter(([role]) => role.startsWith("ref:"))
+                      .map(([role, url], i) => (
+                        <div
+                          key={role}
+                          className="w-48 rounded border border-ui-panel-border p-2"
+                        >
+                          <p>
+                            Reference {i + 1} · {role.split(":")[1]}
+                          </p>
+                          {role.startsWith("ref:image:") ? (
+                            <img
+                              src={url}
+                              alt={`Reference ${i + 1}`}
+                              className="h-28 w-full object-contain"
+                            />
+                          ) : role.startsWith("ref:video:") ? (
+                            <video src={url} controls className="w-full" />
+                          ) : (
+                            <audio src={url} controls className="w-full" />
+                          )}
+                          <button
+                            type="button"
+                            className={controls}
+                            onClick={() => void frame(role)}
+                          >
+                            Remove reference {i + 1}
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </>
+              )}
+            </div>
+            {inputMode === "frames" &&
+              model.supported_frame_images
+                ?.filter((r) => ["first_frame", "last_frame"].includes(r))
+                .map((role) => (
+                  <div key={role} className="block">
+                    {role.replaceAll("_", " ")}
+                    <input
+                      className="block max-w-full"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => void frame(role, e.target.files?.[0])}
+                    />
+                    <button
+                      type="button"
+                      className={controls}
+                      onClick={() => {
+                        setLibraryRole(role);
+                        setLibrarySelection([]);
+                        setLibraryError("");
+                      }}
+                    >
+                      Choose {role === "first_frame" ? "first" : "last"} frame
+                      from library
+                    </button>
+                    {frames[role] && (
+                      <>
+                        <img
+                          src={frames[role]}
+                          className="h-24 max-w-40 object-contain"
+                          alt={role}
+                        />
+                        <button
+                          className={controls}
+                          onClick={() => void frame(role)}
+                        >
+                          Remove frame
+                        </button>
+                      </>
+                    )}
+                  </div>
+                ))}
           </div>
           <label className="block">
             Video prompt
@@ -548,8 +680,8 @@ export function DynamicVideoModels() {
           </button>
           <p className="text-xs">
             {model.id}. Settings are remembered. Model availability and allowed
-            setting combinations depend on your provider. Editing, extension,
-            audio inputs and general reference-to-video are not exposed here.
+            setting combinations depend on your provider. Editing and extension
+            are not exposed here. Reference support is provider-specific.
           </p>
         </>
       )}
@@ -597,13 +729,33 @@ export function DynamicVideoModels() {
         ))}
       </div>
       <GalleryModal
+        key={libraryRole || "closed"}
         isOpen={libraryRole !== null}
         onClose={() => {
           if (!libraryBusy) setLibraryRole(null);
         }}
         mode="select"
-        forceFilter="image"
-        localItems={localItems}
+        forceFilter={
+          libraryRole?.startsWith("ref:video:")
+            ? "video"
+            : libraryRole?.startsWith("ref:audio:")
+              ? "audio"
+              : "image"
+        }
+        localItems={[
+          ...localItems,
+          ...jobs
+            .filter((j) => j.asset_url)
+            .map((j) => ({
+              id: j.id,
+              label: j.prompt,
+              thumbnail: null,
+              fullImage: j.asset_url!,
+              createdAt: j.created,
+              mediaClass: "video",
+              modelId: j.model,
+            })),
+        ]}
         allowLocalSelection
         maxSelections={1}
         selectedItemIds={librarySelection}

@@ -1,5 +1,15 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Video reference material
+
+- Added separate Frames/Reference material modes inspired by public workflow descriptions, with original controls and existing provider connections.
+- Added image, video and audio reference upload/library selection, numbered previews and removal; available types follow model input metadata.
+- Local image generations and completed local videos are included in the picker.
+- Added server-side reference format, modality, count and size validation, and blocked frame/reference combinations.
+- Corrected frame serialization to the documented typed image wrapper.
+- Frontend/native builds and four backend tests passed. Installed Mac app verified Reference material mode and a full-size local library image with preview/removal control. Audio/video submission and paid generation were not exercised.
+- See [reference workflow and limitations](video-reference-ui.md).
+
 ## 2026-12-09 — Library video frames
 
 - Added separate library pickers for first and last video frames, including local generations.

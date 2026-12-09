@@ -32,6 +32,8 @@ pub struct VideoRequest {
   pub parameters: Value,
   #[serde(default)]
   pub frames: Vec<Value>,
+  #[serde(default)]
+  pub references: Vec<Value>,
 }
 
 pub fn client() -> Result<reqwest::Client, String> {
@@ -115,6 +117,19 @@ pub fn validate(model: &Value, request: &VideoRequest) -> Result<(), String> {
       return Err(format!("Unsupported rule for {k}"));
     }
   }
+  if !request.references.is_empty() && !request.frames.is_empty() { return Err("Choose frames or references, not both".into()); }
+  if request.references.len() > 12 { return Err("Maximum 12 references".into()); }
+  let mut total = 0usize;
+  for reference in &request.references {
+    let kind = reference["type"].as_str().ok_or("Missing reference type")?;
+    let modality = match kind { "image_url" => "image", "audio_url" => "audio", "video_url" => "video", _ => return Err("Unsupported reference type".into()) };
+    if !model["input_modalities"].as_array().is_some_and(|v| v.iter().any(|m| m["type"] == modality)) { return Err(format!("Model does not accept {modality} inputs")); }
+    let url = reference[kind]["url"].as_str().ok_or("Missing reference data")?;
+    let prefixes: &[&str] = match modality { "image" => &["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"], "video" => &["data:video/mp4;base64,", "data:video/webm;base64,"], _ => &["data:audio/mpeg;base64,", "data:audio/wav;base64,", "data:audio/x-wav;base64,", "data:audio/mp4;base64,", "data:audio/ogg;base64,"] };
+    total += url.len();
+    if url.len() > 28_000_000 || !prefixes.iter().any(|p| url.starts_with(p)) { return Err("Invalid reference format or reference exceeds 20 MB".into()); }
+  }
+  if total > 84_000_000 { return Err("Reference material exceeds 60 MB total".into()); }
   if request.frames.len() > 2 {
     return Err("At most one first and one last frame are supported".into());
   }
@@ -129,7 +144,7 @@ pub fn validate(model: &Value, request: &VideoRequest) -> Result<(), String> {
       return Err("Frame must be a PNG, JPEG or WebP data image under 20 MB".into());
     }
   }
-  if model["required_input_modalities"].as_array().is_some_and(|v| v.iter().any(|v| v == "image")) && request.frames.is_empty() {
+  if model["required_input_modalities"].as_array().is_some_and(|v| v.iter().any(|v| v == "image")) && request.frames.is_empty() && !request.references.iter().any(|r| r["type"] == "image_url") {
     return Err("This model requires an image".into());
   }
   Ok(())
@@ -179,8 +194,9 @@ pub async fn submit(root: &AppDataRoot, request: VideoRequest) -> Result<VideoJo
   body["model"] = json!(if job.config.endpoint.is_empty() { request.model } else { format!("openrouter/{}", request.model) });
   body["prompt"] = json!(request.prompt);
   if !request.frames.is_empty() {
-    body["frame_images"] = json!(request.frames);
+    body["frame_images"] = json!(request.frames.iter().map(|f| json!({"type":"image_url","image_url":{"url":f["url"]},"frame_type":f["frame_type"]})).collect::<Vec<_>>());
   }
+  if !request.references.is_empty() { body["input_references"] = json!(request.references); }
   let endpoint = if job.config.endpoint.is_empty() { api.clone() } else { format!("{api}/generations") };
   let result = async {
     let response = client()?.post(endpoint).bearer_auth(&secret).json(&body).send().await.map_err(|_| "Submission response was lost. Check the provider before retrying; the job may have started.")?;
@@ -269,7 +285,7 @@ mod tests {
   #[test]
   fn validates_model_settings_audio_false_and_frame_requirements() {
     let model = json!({"supported_tasks":["generate"],"required_input_modalities":["text"],"supported_frame_images":["first_frame"],"output_modalities":[{"type":"video","supported_parameters":{"duration":{"values":[4,8]},"resolution":{"values":["720p"]},"seed":{"type":"integer"},"generate_audio":{"type":"boolean"}}}]});
-    let mut request = VideoRequest { model: "test/model".into(), prompt: "test".into(), parameters: json!({"duration":4,"generate_audio":false}), frames: vec![] };
+    let mut request = VideoRequest { model: "test/model".into(), prompt: "test".into(), parameters: json!({"duration":4,"generate_audio":false}), frames: vec![], references: vec![] };
     assert!(validate(&model, &request).is_ok());
     request.parameters["duration"] = json!(7);
     assert!(validate(&model, &request).is_err());
@@ -277,6 +293,22 @@ mod tests {
     assert!(validate(&model, &request).is_err());
     request.parameters = json!({});
     request.frames = vec![json!({"frame_type":"last_frame","url":"data:image/png;base64,dGVzdA=="})];
+    assert!(validate(&model, &request).is_err());
+  }
+  #[test]
+  fn references_validate_modalities_limits_and_frame_conflicts() {
+    let model = json!({"input_modalities":[{"type":"image"}],"required_input_modalities":["image"],"output_modalities":[{"type":"video","supported_parameters":{}}]});
+    let image = json!({"type":"image_url","image_url":{"url":"data:image/png;base64,dGVzdA=="}});
+    let mut request = VideoRequest { model: "test".into(), prompt: "test".into(), parameters: json!({}), frames: vec![], references: vec![image.clone()] };
+    assert!(validate(&model, &request).is_ok());
+    request.frames.push(json!({"frame_type":"first_frame","url":"data:image/png;base64,dGVzdA=="}));
+    assert!(validate(&model, &request).is_err());
+    request.frames.clear();
+    request.references = vec![json!({"type":"video_url","video_url":{"url":"data:video/mp4;base64,dGVzdA=="}})];
+    assert!(validate(&model, &request).is_err());
+    request.references = vec![image; 13];
+    assert!(validate(&model, &request).is_err());
+    request.references = vec![json!({"type":"image_url","image_url":{"url":"https://example.com/image.png"}})];
     assert!(validate(&model, &request).is_err());
   }
   #[test]

@@ -87,3 +87,7 @@ Completed MP4 files (up to 1 GB each) are saved beside their task records and pl
 API credentials are attached only to the exact configured API origin and video path; redirects are refused. Direct OpenRouter uses the returned authenticated content URL. For 9router, `scripts/patch-9router-video-content.py INPUT_CHUNK OUTPUT_CHUNK` adds an authenticated binary-content route to the pinned video adapter, with `scripts/test-9router-video-content.cjs OUTPUT_CHUNK` as a no-network transport check. The deployed patched chunk is mounted read-only at `/app/.next/server/chunks/9562.js`; the source is `~/9router/patches/video-content.js` on amdserver. The patch refuses unexpected source anchors. Review and regenerate it when upgrading 9router; do not assume chunk names are stable.
 
 Validation includes model-option/frame checks, credential-origin rejection and a mock HTTP lifecycle that restores a completed local task after polling/downloading without issuing a POST. No paid video generation was used for this update.
+
+### Video reference material
+
+Choose **Video input → Reference material** to add image, video or audio references from upload or the library. See [workflow and model/provider limitations](docs/video-reference-ui.md). Only the active input mode is submitted; frames and references are not mixed.
