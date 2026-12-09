@@ -115,6 +115,9 @@ fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCre
       request.model = if config.model_override.is_empty() { format!("{}{}", config.model_prefix, request.model) } else { config.model_override.clone() };
     }
   }
+  let usage_root = root.path().to_path_buf();
+  let model = requests.first().map(|r| r.model.clone()).unwrap_or_default();
+  let connection = if config.endpoint.is_empty() { "OpenRouter direct" } else { "Gateway" }.to_string();
   let prompt = requests.first().map(|r| r.prompt.clone()).unwrap_or_default();
   let (jobs, job_id) = (jobs.clone(), job_id.to_string());
   tauri::async_runtime::spawn(async move {
@@ -125,11 +128,23 @@ fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCre
     match request.send_request(&client).await {
       Ok(GenerateImageResponse::OpenRouter(payload)) => {
         info!("[OpenRouterPolling] Job {} made {} image(s)", job_id, payload.images.len());
+        let entry = crate::core::state::api_usage::ApiUsageEntry {
+          job_id: job_id.clone(), timestamp: chrono::Utc::now().to_rfc3339(), model, connection,
+          images: payload.images.len(), cost_usd: payload.maybe_cost_usd.filter(|cost| cost.is_finite() && *cost >= 0.0), status: "completed".into(),
+        };
+        if let Err(error) = crate::core::state::api_usage::record(&usage_root, &entry) {
+          warn!("Could not record API usage: {}", error);
+        }
         jobs.finish(&job_id, prompt, payload.images);
       },
       Ok(other) => jobs.fail(&job_id, format!("Unexpected OpenRouter response: {:?}", other)),
       Err(err) => {
         warn!("[OpenRouterPolling] Job {} failed: {:?}", job_id, err);
+        let entry = crate::core::state::api_usage::ApiUsageEntry {
+          job_id: job_id.clone(), timestamp: chrono::Utc::now().to_rfc3339(), model, connection,
+          images: 0, cost_usd: None, status: "failed".into(),
+        };
+        if let Err(error) = crate::core::state::api_usage::record(&usage_root, &entry) { warn!("Could not record API usage: {}", error); }
         jobs.fail(&job_id, failure_reason(&err));
       },
     }

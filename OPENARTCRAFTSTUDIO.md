@@ -8,7 +8,7 @@ Open **Settings → Accounts → Image gateway**. Set an HTTPS image-generation 
 
 In **Create Image**, select a supported model and choose **OpenRouter / Gateway** in the **Generation provider** list next to the model. For example, Nano Banana maps to `google/gemini-2.5-flash-image`. An optional model override in Settings replaces that mapping; the chosen upstream must support the requested image options.
 
-Gateway generations are saved locally, even while signed into ArtCraft. Data lives in `~/OpenArtCraftStudio`, separate from the upstream app. Credentials must remain private and must never be committed. Provider billing still applies. The gateway supports text-to-image with base64 image responses; reference images are rejected explicitly because the tested 9router image adapter does not forward them. Other ArtCraft features retain their own account/provider requirements. This integration does not install an offline model.
+Gateway generations are saved locally, even while signed into ArtCraft. Data lives in `~/OpenArtCraftStudio`, separate from the upstream app. Credentials must remain private and must never be committed. Provider billing still applies. The gateway supports text-to-image and reference images via `input_references`, with base64 image responses. The configured 9router uses a pinned compatibility patch to forward references to OpenRouter; stock 9router versions may omit this field. Direct OpenRouter supports references without that patch. Other gateways must support this request field. Replace the API key when switching between direct OpenRouter and a gateway. Other ArtCraft features retain their own account/provider requirements. This integration does not install an offline model.
 
 The app has its own bundle identifier (`net.openartcraftstudio.desktop`). Upstream automatic installation is disabled so an update cannot replace the custom build. Build/install new versions from this fork manually.
 
@@ -35,3 +35,11 @@ SQLX_OFFLINE=true CARGO_PROFILE_DEV_DEBUG=0 cargo test -p artcraft gateway_requi
 ```
 
 No keys, personal gateway configuration or generated images belong in the repository.
+
+## API usage
+
+Settings → Accounts → API usage shows provider-reported USD costs, a known total, a current-month total, unknown-cost counts, and the latest 30 generations. Tracking applies only to OpenRouter / Gateway jobs made by this app after the feature was installed. Earlier generations and usage in other apps/providers are excluded. Entries are stored locally under `~/OpenArtCraftStudio/api_usage`, without keys, prompts, or image data. Missing costs remain unknown, including failures; this is not an invoice. In a partially successful batch the reported cost covers returned images only.
+
+## Branding
+
+The original OpenArtCraftStudio icon is in `assets/branding`; its prompt and attribution are recorded there and in NOTICE. The macOS icon, app header and About panel use the new artwork.

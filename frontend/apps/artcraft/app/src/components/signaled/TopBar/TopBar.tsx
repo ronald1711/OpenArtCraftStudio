@@ -445,17 +445,7 @@ export const TopBar = ({ pageName }: Props) => {
             className={`flex items-center gap-3 ${platform === "macos" ? "ml-14" : ""}`}
             data-tauri-drag-region
           >
-            {/* <div className="mr-2" data-tauri-drag-region>
-              <span className="sr-only" data-tauri-drag-region>
-                ArtCraft
-              </span>
-              <img
-                className="h-[24px] w-auto"
-                src={logoSrc}
-                alt="ArtCraft Logo"
-                data-tauri-drag-region
-              />
-            </div> */}
+            <img className="h-8 w-8 shrink-0" src="/resources/images/branding/openartcraftstudio.png" alt="OpenArtCraftStudio" title="OpenArtCraftStudio" />
             <MenuIconSelector
               menuItems={appMenuTabs}
               activeMenu={tabStore.activeTabId}

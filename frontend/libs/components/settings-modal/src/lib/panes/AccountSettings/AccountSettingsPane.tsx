@@ -1,3 +1,4 @@
+import { ApiUsage } from "./ApiUsage";
 import { GatewaySettings } from "./GatewaySettings";
 import { ArtcraftAccountBlock } from "./ArtcraftAccountBlock";
 import { ProviderAccountBlock } from "./ProviderAccountBlock";
@@ -32,6 +33,8 @@ export const AccountSettingsPane = ({
       <hr className="border-ui-panel-border" />
       <GatewaySettings />
       <OpenRouterKeyBlock />
+      <hr className="border-ui-panel-border" />
+      <ApiUsage />
     </div>
   );
 };

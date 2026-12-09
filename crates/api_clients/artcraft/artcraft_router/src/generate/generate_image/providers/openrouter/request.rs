@@ -24,13 +24,14 @@ impl OpenRouterImageRequestState {
     }))).await;
     let mut payload = OpenRouterImageResponsePayload { images: Vec::new(), maybe_cost_usd: None };
     let mut errors = Vec::new();
+    let mut unknown_cost = false;
     for result in results {
       match result {
         Ok(response) => {
           payload.images.extend(response.images);
-          if let Some(cost) = response.maybe_cost_usd {
+          if let Some(cost) = response.maybe_cost_usd.filter(|cost| cost.is_finite() && *cost >= 0.0) {
             payload.maybe_cost_usd = Some(payload.maybe_cost_usd.unwrap_or(0.0) + cost);
-          }
+          } else { unknown_cost = true; }
         },
         Err(err) => errors.push(err),
       }
@@ -43,6 +44,7 @@ impl OpenRouterImageRequestState {
     for err in errors {
       warn!("Part of an OpenRouter batch failed: {err}");
     }
+    if unknown_cost { payload.maybe_cost_usd = None; }
     Ok(GenerateImageResponse::OpenRouter(payload))
   }
 
@@ -81,6 +83,17 @@ mod tests {
     let payload = response.get_openrouter_payload().unwrap();
     assert_eq!(payload.images.len(), 2);
     assert_eq!(payload.maybe_cost_usd, Some(0.08));
+  }
+
+  #[tokio::test]
+  async fn mixed_known_and_unknown_costs_are_not_reported_as_a_complete_total() {
+    let known = image_body(b"one");
+    let unknown = image_body(b"two").replace(",\"usage\":{\"cost\":0.04}", "");
+    let base = serve(vec![("200 OK", known), ("200 OK", unknown)]).await;
+    let response = state(2).send(&RouterOpenRouterClient::new_from_raw_key("test-key").with_api_base(base)).await.unwrap();
+    let payload = response.get_openrouter_payload().unwrap();
+    assert_eq!(payload.images.len(), 2);
+    assert_eq!(payload.maybe_cost_usd, None);
   }
 
   #[tokio::test]

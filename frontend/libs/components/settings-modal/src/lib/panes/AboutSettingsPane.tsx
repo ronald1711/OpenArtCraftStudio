@@ -47,9 +47,13 @@ export const AboutSettingsPane = (args: AboutSettingsPaneProps) => {
   return (
     <>
       <div className="space-y-4 pt-3 text-base-fg">
+        <div className="flex items-center gap-3">
+          <img src="/resources/images/branding/openartcraftstudio.png" alt="" className="h-16 w-16" />
+          <div><h2 className="text-xl font-semibold">OpenArtCraftStudio</h2><p>Independent studio, based on ArtCraft.</p></div>
+        </div>
         <div className="space-y-1">
           <Label>
-            Artcraft Version
+            OpenArtCraftStudio Version
           </Label>
           <div
             role="presentation"
@@ -92,7 +96,7 @@ export const AboutSettingsPane = (args: AboutSettingsPaneProps) => {
 
         <div className="space-y-1">
           <Label>
-            Artcraft Data Directory
+            OpenArtCraftStudio Data Directory
           </Label>
           <div className="break-all text-sm font-medium">{appInfo?.artcraft_root_directory}</div>
         </div>
