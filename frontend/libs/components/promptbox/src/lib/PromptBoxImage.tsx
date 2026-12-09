@@ -5,7 +5,11 @@ import { toast } from "@storyteller/ui-toaster";
 import { PopoverMenu, PopoverItem } from "@storyteller/ui-popover";
 import { Tooltip } from "@storyteller/ui-tooltip";
 import { GenerateIconButton } from "@storyteller/ui-button";
-import { GenerateImage, GenerateImageRequest, commandErrorMessage } from "@storyteller/tauri-api";
+import {
+  GenerateImage,
+  GenerateImageRequest,
+  commandErrorMessage,
+} from "@storyteller/tauri-api";
 import { ChevronDownIcon, ChevronUpIcon, MaximizeIcon } from "lucide-react";
 import { DynamicIcon } from "@storyteller/icons";
 import { ImageModel, imageModelForProvider } from "@storyteller/model-list";
@@ -17,7 +21,10 @@ import {
   useEnterToGenerateStore,
 } from "./promptStore";
 import { useAutoGrowEditorHeight } from "./useAutoGrowEditorHeight";
-import { PromptFullscreenModal, useFullscreenPrompt } from "./PromptFullscreenModal";
+import {
+  PromptFullscreenModal,
+  useFullscreenPrompt,
+} from "./PromptFullscreenModal";
 import { PromptFullscreenButton } from "./PromptFullscreenButton";
 import { PromptClearAllButton } from "./PromptClearAllButton";
 import { gtagEvent } from "@storyteller/google-analytics";
@@ -66,6 +73,8 @@ interface PromptBoxImageProps {
   /** Optional model-picker slot rendered at the start of the toolbar
    *  (left of the aspect-ratio picker). */
   modelSelector?: ReactNode;
+  /** Desktop studio layout; keeps the same generation and reference handlers. */
+  studio?: boolean;
 }
 
 export const PromptBoxImage = ({
@@ -79,14 +88,17 @@ export const PromptBoxImage = ({
   url,
   credits,
   modelSelector,
+  studio = false,
 }: PromptBoxImageProps) => {
   useSignals();
   const selectedModel = useMemo(
-    () => dynamicImage ? catalogModel : imageModelForProvider(catalogModel, selectedProvider),
+    () =>
+      dynamicImage
+        ? catalogModel
+        : imageModelForProvider(catalogModel, selectedProvider),
     [catalogModel, selectedProvider, dynamicImage],
   );
   const isDirectMidjourney = selectedProvider === GenerationProvider.Midjourney;
-
 
   console.debug(
     "Selected model and provider:",
@@ -143,7 +155,8 @@ export const PromptBoxImage = ({
     maxImages: maxImagePromptCount,
     uploadImage: uploadImage as UploadMediaFn | undefined,
     ownGalleryModal: true,
-    normalizeRasterReferences: selectedProvider === GenerationProvider.OpenRouter,
+    normalizeRasterReferences:
+      selectedProvider === GenerationProvider.OpenRouter,
   });
 
   // Drag & drop / paste onto the box bounds. Images are the only reference
@@ -265,17 +278,17 @@ export const PromptBoxImage = ({
     {
       label: "1K",
       selected: resolution === "1k",
-      icon: <MaximizeIcon  className="h-4 w-4" />,
+      icon: <MaximizeIcon className="h-4 w-4" />,
     },
     {
       label: "2K",
       selected: resolution === "2k",
-      icon: <MaximizeIcon  className="h-4 w-4" />,
+      icon: <MaximizeIcon className="h-4 w-4" />,
     },
     {
       label: "4K",
       selected: resolution === "4k",
-      icon: <MaximizeIcon  className="h-4 w-4" />,
+      icon: <MaximizeIcon className="h-4 w-4" />,
     },
   ]);
 
@@ -375,7 +388,9 @@ export const PromptBoxImage = ({
     }
 
     if (referenceImages.length > maxImagePromptCount) {
-      toast.error(`This model accepts at most ${maxImagePromptCount} reference images. Remove the extra references first.`);
+      toast.error(
+        `This model accepts at most ${maxImagePromptCount} reference images. Remove the extra references first.`,
+      );
       return;
     }
     console.debug("Selected model:", selectedModel);
@@ -444,7 +459,12 @@ export const PromptBoxImage = ({
       await onEnqueuePressed?.(prompt, generationCount, subscriberId);
     } catch (err) {
       console.error("PromptBoxImage - enqueue failed", err);
-      toast.error(commandErrorMessage(err, "Failed to start image generation. Please try again."));
+      toast.error(
+        commandErrorMessage(
+          err,
+          "Failed to start image generation. Please try again.",
+        ),
+      );
     } finally {
       setIsEnqueueing(false);
     }
@@ -478,38 +498,38 @@ export const PromptBoxImage = ({
       {deck.fileInputs}
       {deck.galleryModal}
 
-      <div className="relative z-20 flex flex-col">
-        <div
-          className={twMerge(
-            "glass relative w-full p-4 !transition-all duration-200",
-            isFocused && "border-primary",
-          )}
-          {...drop.dropZoneProps}
-        >
+      {studio ? (
+        <div className="image-studio-prompt" {...drop.dropZoneProps}>
           {dropOverlay}
-          <div className="flex gap-3">
-            {renderReferenceDeck()}
-
-            <div className="promptbox-resize-wrap relative flex-1">
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                placeholder="Describe what you want in the image..."
-                className="promptbox-scrollbar text-md min-h-[2.5em] w-full resize-y overflow-y-auto bg-transparent pr-8 text-base-fg placeholder-base-fg/60 transition-[height] duration-200 ease-out focus:outline-none"
-                value={prompt}
-                onChange={handleChange}
-                onPaste={handlePaste}
-                onKeyDown={handleKeyDown}
-                onFocus={() => setIsFocused(true)}
-                onBlur={() => setIsFocused(false)}
-              />
-              <PromptFullscreenButton onClick={openFullscreen} />
-              <PromptLengthCounter prompt={prompt} maxLen={maxLen} />
-            </div>
+          <h2 className="video-section-title">
+            02 <span>Add your inspiration</span>
+          </h2>
+          <p className="video-hint">
+            Add references from your library or drop an image here.
+          </p>
+          <div className="image-studio-references">{renderReferenceDeck()}</div>
+          <h2 className="video-section-title">
+            03 <span>Describe your image</span>
+          </h2>
+          <div className="promptbox-resize-wrap relative">
+            <textarea
+              ref={textareaRef}
+              aria-label="Image prompt"
+              placeholder="Describe the subject, setting, lighting and style…"
+              className="w-full"
+              value={prompt}
+              onChange={handleChange}
+              onPaste={handlePaste}
+              onKeyDown={handleKeyDown}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+            />
+            <PromptFullscreenButton onClick={openFullscreen} />
+            <PromptLengthCounter prompt={prompt} maxLen={maxLen} />
           </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {modelSelector}
+          {!dynamicImage && (
+            <div className="flex flex-wrap gap-2">
+              {" "}
               {selectedModel?.supportsNewAspectRatio() && (
                 <AspectRatioPicker
                   model={selectedModel}
@@ -556,9 +576,7 @@ export const PromptBoxImage = ({
                       mode="toggle"
                       panelTitle="Resolution"
                       showIconsInList
-                      triggerIcon={
-                        <MaximizeIcon  className="h-4 w-4" />
-                      }
+                      triggerIcon={<MaximizeIcon className="h-4 w-4" />}
                     />
                   </Tooltip>
                 )}
@@ -570,47 +588,172 @@ export const PromptBoxImage = ({
                 />
               )}
             </div>
-            <div className="flex items-center gap-1.5">
-              {!dynamicImage && <GenerationCountPicker
+          )}
+          <div className="image-studio-actions">
+            {!dynamicImage && (
+              <GenerationCountPicker
                 currentModel={selectedModel}
                 currentCount={generationCount}
-                handleCountChange={(count) => {
-                  setGenerationCount(count);
-                }}
-              />}
-              <PromptClearAllButton
-                onClick={handleClearAll}
-                disabled={!hasClearableContent}
-                confirmClear={referenceImages.length > 0}
+                handleCountChange={setGenerationCount}
               />
-              <GenerateIconButton
-                onClick={handleEnqueue}
-                disabled={!prompt.trim()}
-                loading={isEnqueueing}
-                credits={isDirectMidjourney ? 0 : credits}
-              />
+            )}
+            <PromptClearAllButton
+              onClick={handleClearAll}
+              disabled={!hasClearableContent}
+              confirmClear={referenceImages.length > 0}
+            />
+          </div>
+          <button
+            type="button"
+            className="video-generate"
+            onClick={() => void handleEnqueue()}
+            disabled={isEnqueueing || !prompt.trim()}
+          >
+            {isEnqueueing ? "Generating…" : "Generate image"}
+          </button>
+          <p className="video-hint video-charge-note">
+            {dynamicImage
+              ? "API charges apply when you generate."
+              : credits != null
+                ? `Estimated cost: ${credits} credits`
+                : "Provider charges may apply."}
+          </p>
+        </div>
+      ) : (
+        <div className="relative z-20 flex flex-col">
+          <div
+            className={twMerge(
+              "glass relative w-full p-4 !transition-all duration-200",
+              isFocused && "border-primary",
+            )}
+            {...drop.dropZoneProps}
+          >
+            {dropOverlay}
+            <div className="flex gap-3">
+              {renderReferenceDeck()}
+
+              <div className="promptbox-resize-wrap relative flex-1">
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  placeholder="Describe what you want in the image..."
+                  className="promptbox-scrollbar text-md min-h-[2.5em] w-full resize-y overflow-y-auto bg-transparent pr-8 text-base-fg placeholder-base-fg/60 transition-[height] duration-200 ease-out focus:outline-none"
+                  value={prompt}
+                  onChange={handleChange}
+                  onPaste={handlePaste}
+                  onKeyDown={handleKeyDown}
+                  onFocus={() => setIsFocused(true)}
+                  onBlur={() => setIsFocused(false)}
+                />
+                <PromptFullscreenButton onClick={openFullscreen} />
+                <PromptLengthCounter prompt={prompt} maxLen={maxLen} />
+              </div>
+            </div>
+            <div className="mt-3.5 flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {modelSelector}
+                {selectedModel?.supportsNewAspectRatio() && (
+                  <AspectRatioPicker
+                    model={selectedModel}
+                    currentAspectRatio={commonAspectRatio}
+                    handleCommonAspectRatioSelect={setCommonAspectRatio}
+                  />
+                )}
+                {selectedModel?.canChangeAspectRatio &&
+                  !selectedModel?.supportsNewAspectRatio() && (
+                    <Tooltip
+                      content="Aspect Ratio (Legacy)"
+                      position="top"
+                      className="z-50"
+                      closeOnClick={true}
+                    >
+                      <PopoverMenu
+                        items={aspectRatioList}
+                        onSelect={handleAspectRatioSelect}
+                        mode="toggle"
+                        panelTitle="Aspect Ratio (Legacy)"
+                        showIconsInList
+                        triggerIcon={getCurrentLegacyAspectRatioIcon()}
+                      />
+                    </Tooltip>
+                  )}
+                {selectedModel?.supportsNewResolution() && (
+                  <ResolutionPicker
+                    model={selectedModel}
+                    currentResolution={commonResolution}
+                    handleCommonResolutionSelect={setCommonResolution}
+                  />
+                )}
+                {selectedModel?.canChangeResolution &&
+                  !selectedModel?.supportsNewResolution() && (
+                    <Tooltip
+                      content="Resolution"
+                      position="top"
+                      className="z-50"
+                      closeOnClick={true}
+                    >
+                      <PopoverMenu
+                        items={resolutionList}
+                        onSelect={handleResolutionSelect}
+                        mode="toggle"
+                        panelTitle="Resolution"
+                        showIconsInList
+                        triggerIcon={<MaximizeIcon className="h-4 w-4" />}
+                      />
+                    </Tooltip>
+                  )}
+                {selectedModel?.supportsQuality() && (
+                  <QualityPicker
+                    model={selectedModel}
+                    currentQuality={commonQuality}
+                    handleCommonQualitySelect={setCommonQuality}
+                  />
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {!dynamicImage && (
+                  <GenerationCountPicker
+                    currentModel={selectedModel}
+                    currentCount={generationCount}
+                    handleCountChange={(count) => {
+                      setGenerationCount(count);
+                    }}
+                  />
+                )}
+                <PromptClearAllButton
+                  onClick={handleClearAll}
+                  disabled={!hasClearableContent}
+                  confirmClear={referenceImages.length > 0}
+                />
+                <GenerateIconButton
+                  onClick={handleEnqueue}
+                  disabled={!prompt.trim()}
+                  loading={isEnqueueing}
+                  credits={isDirectMidjourney ? 0 : credits}
+                />
+              </div>
+            </div>
+            <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
+              <Tooltip
+                content={isExpanded ? "Collapse" : "Expand"}
+                position="top"
+                className="-mb-2"
+              >
+                <button
+                  type="button"
+                  onClick={toggleExpand}
+                  className="text-base-fg/30 hover:text-base-fg/90 transition-colors px-3 py-0.5"
+                >
+                  <DynamicIcon
+                    icon={isExpanded ? ChevronUpIcon : ChevronDownIcon}
+                    className="text-xs"
+                  />
+                </button>
+              </Tooltip>
             </div>
           </div>
-          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
-            <Tooltip
-              content={isExpanded ? "Collapse" : "Expand"}
-              position="top"
-              className="-mb-2"
-            >
-              <button
-                type="button"
-                onClick={toggleExpand}
-                className="text-base-fg/30 hover:text-base-fg/90 transition-colors px-3 py-0.5"
-              >
-                <DynamicIcon
-                  icon={isExpanded ? ChevronUpIcon : ChevronDownIcon}
-                  className="text-xs"
-                />
-              </button>
-            </Tooltip>
-          </div>
         </div>
-      </div>
+      )}
       <PromptFullscreenModal
         isOpen={isFullscreen}
         onClose={closeFullscreen}

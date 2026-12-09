@@ -1,5 +1,14 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Image studio layout
+
+- Matched the Video studio layout with a three-step composer and separate image gallery/activity area.
+- Model discovery and per-model output settings collapse on demand; references and prompt no longer float over generated images.
+- Added an opt-in studio layout to the existing image prompt component, reusing generation, paste/drop, library, focus mode and validation handlers. Standard model controls remain available.
+- Existing gallery actions, lightbox navigation and selection/download controls are retained.
+- Validation: frontend/native builds and bundle signature passed; installed Mac app visually verified with two local gallery images, restored Seedream settings, collapsible controls and reference file picker. No paid generation.
+
+
 ## 2026-12-09 — Video studio layout
 
 - Reorganized video creation into a compact composer and a separate results/activity area.

@@ -1,5 +1,7 @@
+import "../PageVideo/video-workspace.css";
+import "./image-workspace.css";
 import { useDynamicImageModels } from "./DynamicImageModels";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { JobContextType } from "@storyteller/common";
 import { PromptBoxImage } from "@storyteller/ui-promptbox";
 import { UploadImageMedia, FilterMediaClasses } from "@storyteller/api";
@@ -34,7 +36,6 @@ import {
 import { useLocalGenerations } from "@storyteller/tauri-api";
 import { useDesktopGenerationFeed } from "~/components/generation-feed/useDesktopGenerationFeed";
 import { useDesktopUsername } from "~/components/generation-feed/useDesktopUsername";
-import { DesktopCreatePageShell } from "~/components/generation-feed/DesktopCreatePageShell";
 import { DesktopGenerationGallery } from "~/components/generation-feed/DesktopGenerationGallery";
 
 const PAGE_ID: ModelPage = ModelPage.TextToImage;
@@ -50,8 +51,6 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
   const dynamic = useDynamicImageModels();
   const textToImageModelList = useTextToImagePageModelList();
   const startBatch = useTextToImageStore((s) => s.startBatch);
-  const promptContentRef = useRef<HTMLDivElement>(null);
-  const [promptHeight, setPromptHeight] = useState<number>(138);
 
   const selectedImageModel: ImageModel | undefined =
     useSelectedImageModel(PAGE_ID);
@@ -70,24 +69,16 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
     clearJobTokens: () => {},
   };
 
-  // Track the promptbox height so the feed can pad past it.
-  useEffect(() => {
-    const el = promptContentRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const update = () => setPromptHeight(el.offsetHeight);
-    update();
-    const ro = new ResizeObserver(() => update());
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   // The merged generation feed: in-progress / failed from the Tauri task
   // queue, completed history from the library (like the webapp list view).
   const username = useDesktopUsername();
   const feed = useDesktopGenerationFeed({ mediaType: "image" });
   // Images made without an account live on this computer: shown with the library's.
   const localImages = useLocalGenerations();
-  const localItems = useMemo(() => localGenerationsToGalleryItems(localImages), [localImages]);
+  const localItems = useMemo(
+    () => localGenerationsToGalleryItems(localImages),
+    [localImages],
+  );
   const gallery = useGalleryData({
     username,
     filterMediaClasses: IMAGE_FILTER,
@@ -161,75 +152,127 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
   }, []);
 
   return (
-    <DesktopCreatePageShell
-      hasContent={hasContent}
-      emptyStateTitle="Create Image"
-      emptyStateSubtitle="Add a prompt, then generate"
-      bottomOffset={promptHeight + 88}
-      listContent={
-        <DesktopGenerationGallery
-          inProgressJobs={feed.inProgress}
-          failedJobs={feed.failed}
-          onDismissFailed={feed.dismissFailed}
-          newlyCompletedItems={feed.newlyCompleted}
-          galleryItems={gallery.items}
-          newlyCompletedTokens={newlyCompletedTokens}
-          hasMore={gallery.hasMore}
-          isLoading={gallery.isLoading}
-          isInitialLoading={gallery.isInitialLoading}
-          onLoadMore={gallery.loadMore}
-          onGalleryItemClick={openInLightbox}
-          lastViewedId={lastViewedId}
-          enableMakeVideo
-          selectable
-          selectionBarBottomOffset={promptHeight + 80}
-        />
-      }
-      promptBox={
-        <div className="fixed bottom-16 2xl:bottom-4 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 px-2 sm:px-4">
-          <div ref={promptContentRef}>
-            <PromptBoxImage
-              useJobContext={() => {
-                return jobContext;
-              }}
-              uploadImage={UploadImageMedia}
-              dynamicImage={dynamic.request}
-              selectedModel={dynamic.model ?? selectedImageModel}
-              selectedProvider={dynamic.model ? GenerationProvider.OpenRouter : selectedProvider}
-              imageMediaId={imageMediaId}
-              url={imageUrl ?? undefined}
-              credits={dynamic.model ? null : imageCredits}
-              modelSelector={
-                <div className="flex flex-col gap-2">{dynamic.picker}{!dynamic.model && <ClassyModelSelector
+    <section className="video-workspace image-workspace text-base-fg">
+      <header className="video-workspace-header">
+        <div>
+          <span className="video-eyebrow">CREATIVE WORKSPACE</span>
+          <h1>Image studio</h1>
+          <p>Turn an idea into an image worth keeping.</p>
+        </div>
+        <span className="video-provider">
+          {dynamic.model ? "Your connected provider" : "Standard image tools"}
+        </span>
+      </header>
+      <div className="video-workspace-grid">
+        <div className="video-composer">
+          <h2 className="video-section-title">
+            01 <span>Choose your model</span>
+          </h2>
+          {dynamic.picker}
+          {!dynamic.model && (
+            <ClassyModelSelector
+              variant="embedded"
+              items={textToImageModelList}
+              page={PAGE_ID}
+            />
+          )}
+          <PromptBoxImage
+            studio
+            useJobContext={() => {
+              return jobContext;
+            }}
+            uploadImage={UploadImageMedia}
+            dynamicImage={dynamic.request}
+            selectedModel={dynamic.model ?? selectedImageModel}
+            selectedProvider={
+              dynamic.model ? GenerationProvider.OpenRouter : selectedProvider
+            }
+            imageMediaId={imageMediaId}
+            url={imageUrl ?? undefined}
+            credits={dynamic.model ? null : imageCredits}
+            modelSelector={
+              !dynamic.model ? (
+                <ClassyModelSelector
                   variant="embedded"
                   items={textToImageModelList}
                   page={PAGE_ID}
-                />}</div>
-              }
-              onEnqueuePressed={async (prompt, count, subscriberId) => {
-                const modelLabel = (dynamic.model ?? selectedImageModel)?.fullName ?? "";
-                startBatch(
-                  prompt,
-                  Number(dynamic.request?.parameters.n ?? count),
-                  modelLabel,
-                  subscriberId,
-                  selectedImageModel?.creator,
-                );
-                // Nudge the feed (and the TopBar task queue) to refetch so the
-                // pending row appears immediately.
-                window.dispatchEvent(new Event("task-queue-update"));
-              }}
-            />
+                />
+              ) : undefined
+            }
+            onEnqueuePressed={async (prompt, count, subscriberId) => {
+              const modelLabel =
+                (dynamic.model ?? selectedImageModel)?.fullName ?? "";
+              startBatch(
+                prompt,
+                Number(dynamic.request?.parameters.n ?? count),
+                modelLabel,
+                subscriberId,
+                selectedImageModel?.creator,
+              );
+              // Nudge the feed (and the TopBar task queue) to refetch so the
+              // pending row appears immediately.
+              window.dispatchEvent(new Event("task-queue-update"));
+            }}
+          />
+          <div className="image-studio-help">
+            {dynamic.model ? (
+              <span className="video-hint">
+                Usage costs: Settings → Accounts
+              </span>
+            ) : (
+              <CostCalculatorButton modelPage={PAGE_ID} />
+            )}
+            <HelpMenuButton />
           </div>
         </div>
-      }
-      bottomRight={
-        <>
-          {dynamic.model ? <span className="text-xs text-base-fg">Actual API cost: Settings → Accounts</span> : <CostCalculatorButton modelPage={PAGE_ID} />}
-          <HelpMenuButton />
-        </>
-      }
-    />
+        <aside className="video-results">
+          <div className="video-results-header">
+            <div>
+              <span className="video-eyebrow">YOUR CREATIONS</span>
+              <h2>Images & activity</h2>
+            </div>
+          </div>
+          <p className="video-hint">
+            Your library, new images and active generations, all in one place.
+          </p>
+          {!hasContent && (
+            <div className="video-empty">
+              <div className="video-empty-art" aria-hidden="true">
+                <span>◇</span>
+              </div>
+              <h3>Make room for imagination</h3>
+              <p>
+                Choose a model, add a reference and describe your next image.
+              </p>
+              <div className="video-empty-tags">
+                <span>Character sheets</span>
+                <span>Product images</span>
+                <span>Visual stories</span>
+              </div>
+            </div>
+          )}
+          <div className="image-studio-gallery">
+            <DesktopGenerationGallery
+              inProgressJobs={feed.inProgress}
+              failedJobs={feed.failed}
+              onDismissFailed={feed.dismissFailed}
+              newlyCompletedItems={feed.newlyCompleted}
+              galleryItems={gallery.items}
+              newlyCompletedTokens={newlyCompletedTokens}
+              hasMore={gallery.hasMore}
+              isLoading={gallery.isLoading}
+              isInitialLoading={gallery.isInitialLoading}
+              onLoadMore={gallery.loadMore}
+              onGalleryItemClick={openInLightbox}
+              lastViewedId={lastViewedId}
+              enableMakeVideo
+              selectable
+              selectionBarBottomOffset={24}
+            />
+          </div>
+        </aside>
+      </div>
+    </section>
   );
 };
 

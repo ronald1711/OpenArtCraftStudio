@@ -227,27 +227,32 @@ export function useDynamicImageModels() {
     ? { model: entry.id, parameters }
     : undefined;
   const picker = (
-    <div className="flex max-w-full flex-wrap items-center gap-2 text-base-fg">
-      <label htmlFor="live-image-model">Provider image model</label>
-      <input
-        aria-label="Search image models"
-        type="search"
-        placeholder="Search name or model ID…"
-        className="w-56 max-w-full rounded border border-ui-controls-border bg-ui-controls p-2"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <label className="flex items-center gap-1 text-xs">
-        <input
-          type="checkbox"
-          checked={favoritesOnly}
-          onChange={(e) => setFavoritesOnly(e.target.checked)}
-        />
-        Favorites only
-      </label>
+    <div className="image-model-picker text-base-fg">
+      <details className="video-discovery">
+        <summary>Find a model</summary>
+        <div className="image-model-search">
+          <input
+            aria-label="Search image models"
+            type="search"
+            placeholder="Search name or model ID…"
+            className="w-56 max-w-full rounded border border-ui-controls-border bg-ui-controls p-2"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <label className="flex items-center gap-1 text-xs">
+            <input
+              type="checkbox"
+              checked={favoritesOnly}
+              onChange={(e) => setFavoritesOnly(e.target.checked)}
+            />
+            Favorites only
+          </label>
+        </div>
+      </details>
+      <label htmlFor="live-image-model">Model</label>
       <select
         id="live-image-model"
-        className="w-full max-w-[360px] rounded border border-ui-controls-border bg-ui-controls p-2"
+        className="w-full rounded border border-ui-controls-border bg-ui-controls p-2"
         value={selected}
         onChange={(e) => choose(e.target.value)}
       >
@@ -312,107 +317,111 @@ export function useDynamicImageModels() {
         {query || favoritesOnly ? ` · ${filtered.length} matches` : ""}
       </span>
       {entry && (
-        <div className="flex w-full flex-wrap gap-2">
-          {Object.entries(entry.supported_parameters ?? {})
-            .filter(
-              ([key, rule]) =>
-                [
-                  "resolution",
-                  "aspect_ratio",
-                  "quality",
-                  "output_format",
-                  "background",
-                ].includes(key) && rule.values,
-            )
-            .map(([key, rule]) => (
-              <label key={key} className="flex flex-col text-xs">
-                {key.replaceAll("_", " ")}
+        <details className="video-settings">
+          <summary>Output settings</summary>
+          <div className="video-settings-grid">
+            {Object.entries(entry.supported_parameters ?? {})
+              .filter(
+                ([key, rule]) =>
+                  [
+                    "resolution",
+                    "aspect_ratio",
+                    "quality",
+                    "output_format",
+                    "background",
+                  ].includes(key) && rule.values,
+              )
+              .map(([key, rule]) => (
+                <label key={key} className="flex flex-col text-xs">
+                  {key.replaceAll("_", " ")}
+                  <select
+                    className="rounded border border-ui-controls-border bg-ui-controls p-2"
+                    value={parameters[key] ?? ""}
+                    onChange={(e) =>
+                      updateParameters((old) => {
+                        const next = { ...old };
+                        if (e.target.value) next[key] = e.target.value;
+                        else delete next[key];
+                        return next;
+                      })
+                    }
+                  >
+                    <option value="">Provider default</option>
+                    {rule
+                      .values!.filter(
+                        (v) =>
+                          key !== "output_format" ||
+                          ["png", "jpeg", "webp", "gif"].includes(v),
+                      )
+                      .map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+            {entry.supported_parameters?.n && (
+              <label className="flex flex-col text-xs">
+                Images
                 <select
                   className="rounded border border-ui-controls-border bg-ui-controls p-2"
-                  value={parameters[key] ?? ""}
+                  value={parameters.n ?? entry.supported_parameters.n.min ?? 1}
+                  onChange={(e) =>
+                    updateParameters((old) => ({
+                      ...old,
+                      n: Number(e.target.value),
+                    }))
+                  }
+                >
+                  {Array.from(
+                    {
+                      length: Math.max(
+                        0,
+                        Math.min(entry.supported_parameters.n.max ?? 1, 10) -
+                          (entry.supported_parameters.n.min ?? 1) +
+                          1,
+                      ),
+                    },
+                    (_, i) => i + (entry.supported_parameters?.n?.min ?? 1),
+                  ).map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {entry.supported_parameters?.seed && (
+              <label className="flex flex-col text-xs">
+                Seed (optional)
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  className="w-32 rounded border border-ui-controls-border bg-ui-controls p-2"
+                  value={parameters.seed ?? ""}
                   onChange={(e) =>
                     updateParameters((old) => {
                       const next = { ...old };
-                      if (e.target.value) next[key] = e.target.value;
-                      else delete next[key];
+                      if (e.target.value) next.seed = Number(e.target.value);
+                      else delete next.seed;
                       return next;
                     })
                   }
-                >
-                  <option value="">Provider default</option>
-                  {rule
-                    .values!.filter(
-                      (v) =>
-                        key !== "output_format" ||
-                        ["png", "jpeg", "webp", "gif"].includes(v),
-                    )
-                    .map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                </select>
+                />
               </label>
-            ))}
-          {entry.supported_parameters?.n && (
-            <label className="flex flex-col text-xs">
-              Images
-              <select
-                className="rounded border border-ui-controls-border bg-ui-controls p-2"
-                value={parameters.n ?? entry.supported_parameters.n.min ?? 1}
-                onChange={(e) =>
-                  updateParameters((old) => ({
-                    ...old,
-                    n: Number(e.target.value),
-                  }))
-                }
-              >
-                {Array.from(
-                  {
-                    length: Math.max(
-                      0,
-                      Math.min(entry.supported_parameters.n.max ?? 1, 10) -
-                        (entry.supported_parameters.n.min ?? 1) +
-                        1,
-                    ),
-                  },
-                  (_, i) => i + (entry.supported_parameters?.n?.min ?? 1),
-                ).map((n) => (
-                  <option key={n}>{n}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {entry.supported_parameters?.seed && (
-            <label className="flex flex-col text-xs">
-              Seed (optional)
-              <input
-                type="number"
-                min="0"
-                step="1"
-                className="w-32 rounded border border-ui-controls-border bg-ui-controls p-2"
-                value={parameters.seed ?? ""}
-                onChange={(e) =>
-                  updateParameters((old) => {
-                    const next = { ...old };
-                    if (e.target.value) next.seed = Number(e.target.value);
-                    else delete next.seed;
-                    return next;
-                  })
-                }
-              />
-            </label>
-          )}
-          <p className="w-full break-all text-xs">
-            {providerLabel} · {entry.id}. Settings are remembered for this
-            connection and model.
-          </p>
-          <p className="w-full text-xs">
-            References: {entry.supported_parameters?.input_references?.min ?? 0}
-            –{entry.supported_parameters?.input_references?.max ?? 0}.
-            Availability and costs depend on your provider account.
-          </p>
-        </div>
+            )}
+            <p className="w-full break-all text-xs">
+              {providerLabel} · {entry.id}. Settings are remembered for this
+              connection and model.
+            </p>
+            <p className="w-full text-xs">
+              References:{" "}
+              {entry.supported_parameters?.input_references?.min ?? 0}–
+              {entry.supported_parameters?.input_references?.max ?? 0}.
+              Availability and costs depend on your provider account.
+            </p>
+          </div>
+        </details>
       )}
     </div>
   );
