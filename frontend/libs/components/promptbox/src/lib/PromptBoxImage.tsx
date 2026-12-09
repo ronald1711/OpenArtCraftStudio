@@ -508,6 +508,18 @@ export const PromptBoxImage = ({
             Add references from your library or drop an image here.
           </p>
           <div className="image-studio-references">{renderReferenceDeck()}</div>
+          {selectedModel?.canUseImagePrompt && (
+            <button
+              type="button"
+              className="w-full rounded-xl border border-ui-controls-border bg-ui-controls px-4 py-3 text-sm text-base-fg"
+              disabled={deck.availableImageSlots <= 0}
+              onClick={() => deck.openGallery("start")}
+            >
+              {deck.availableImageSlots > 0
+                ? "Kies referenties uit library"
+                : "Maximum aantal referenties bereikt"}
+            </button>
+          )}
           <h2 className="video-section-title">
             03 <span>Describe your image</span>
           </h2>

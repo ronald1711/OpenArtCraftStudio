@@ -1,5 +1,12 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Image library reference button
+
+- Added a visible library-reference button below the image reference deck in Image studio.
+- Reuses the existing local/remote library picker and disables when no model reference slots remain.
+- Frontend/native builds and bundle signature passed; installed Mac app successfully selected a local library image as Image 1. No paid generation.
+
+
 ## 2026-12-09 — Image studio layout
 
 - Matched the Video studio layout with a three-step composer and separate image gallery/activity area.
