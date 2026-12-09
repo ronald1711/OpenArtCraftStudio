@@ -1,3 +1,8 @@
+import {
+  useReferenceMentions,
+  resolveReferenceMentions,
+  ReferenceMentionPicker,
+} from "./referenceMentions";
 import { useState, useRef, useEffect, useMemo, ReactNode } from "react";
 import { useSignals } from "@preact/signals-react/runtime";
 import { JobContextType, UploaderState } from "@storyteller/common";
@@ -144,6 +149,17 @@ export const PromptBoxImage = ({
   const setReferenceImages = usePromptImageStore((s) => s.setReferenceImages);
   const enterToGenerate = useEnterToGenerateStore((s) => s.enabled);
 
+  const mentions = useReferenceMentions(
+    referenceImages
+      .filter((image) => image.mediaToken.length > 0)
+      .map((image, i) => ({
+        id: image.id,
+        kind: "image" as const,
+        preview: image.url,
+        description: `image ${i + 1}`,
+      })),
+    "image-studio",
+  );
   const maxImagePromptCount = Math.max(
     dynamicImage ? 0 : 1,
     selectedModel?.maxImagePromptCount ?? 1,
@@ -375,7 +391,17 @@ export const PromptBoxImage = ({
       console.warn("Cannot generate image: prompt is empty");
       return;
     }
-    if (isOverPromptLimit(prompt.length, maxLen)) {
+    let resolvedPrompt: string;
+    try {
+      resolvedPrompt = resolveReferenceMentions(
+        prompt,
+        selectedModel?.canUseImagePrompt ? mentions : [],
+      );
+    } catch (error) {
+      toast.error(String(error));
+      return;
+    }
+    if (isOverPromptLimit(resolvedPrompt.length, maxLen)) {
       toast.error(
         `Prompt exceeds the ${maxLen} character limit for this model`,
       );
@@ -409,7 +435,7 @@ export const PromptBoxImage = ({
 
     try {
       const request: GenerateImageRequest = {
-        prompt: prompt,
+        prompt: resolvedPrompt,
         dynamic_image: dynamicImage,
         model: selectedModel,
         batch_size: generationCount,
@@ -601,6 +627,12 @@ export const PromptBoxImage = ({
               )}
             </div>
           )}
+          <ReferenceMentionPicker
+            mentions={mentions}
+            prompt={prompt}
+            onChange={setPrompt}
+            editor={textareaRef}
+          />
           <div className="image-studio-actions">
             {!dynamicImage && (
               <GenerationCountPicker

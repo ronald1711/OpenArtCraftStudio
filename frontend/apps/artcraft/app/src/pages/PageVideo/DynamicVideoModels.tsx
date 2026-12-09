@@ -1,3 +1,9 @@
+import {
+  useReferenceMentions,
+  resolveReferenceMentions,
+  ReferenceMentionPicker,
+  type MentionSource,
+} from "@storyteller/ui-promptbox";
 import "./video-workspace.css";
 import { GalleryModal, type GalleryItem } from "@storyteller/ui-gallery-modal";
 import { useLocalGenerations } from "@storyteller/tauri-api";
@@ -101,6 +107,31 @@ export function DynamicVideoModels() {
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [loading, setLoading] = useState(false);
+  const promptEditor = useRef<HTMLTextAreaElement>(null);
+  const mentionSources: MentionSource[] = Object.entries(frames)
+    .filter(([role]) =>
+      inputMode === "references"
+        ? role.startsWith("ref:")
+        : !role.startsWith("ref:"),
+    )
+    .map(([role, url], i) => ({
+      id: role,
+      kind: (role.startsWith("ref:")
+        ? role.split(":")[1]
+        : role === "first_frame"
+          ? "startframe"
+          : "endframe") as MentionSource["kind"],
+      preview:
+        role.startsWith("ref:video:") || role.startsWith("ref:audio:")
+          ? undefined
+          : url,
+      description: role.startsWith("ref:")
+        ? `reference ${i + 1} (${role.split(":")[1]})`
+        : role === "first_frame"
+          ? "the start frame"
+          : "the end frame",
+    }));
+  const mentions = useReferenceMentions(mentionSources);
   const selectedRef = useRef(selected),
     scopeRef = useRef(scope),
     savedRef = useRef(saved),
@@ -315,7 +346,7 @@ export function DynamicVideoModels() {
       await invoke<Job>("video_submit_command", {
         request: {
           model: selected,
-          prompt,
+          prompt: resolveReferenceMentions(prompt, mentions),
           parameters: params,
           references:
             inputMode === "references"
@@ -725,12 +756,19 @@ export function DynamicVideoModels() {
               <label className="video-prompt-label">
                 <span className="sr-only">Video prompt</span>
                 <textarea
+                  ref={promptEditor}
                   className={`${controls} mt-1 block min-h-28 w-full`}
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
                   placeholder="Describe the action, camera movement and atmosphere…"
                 />
               </label>
+              <ReferenceMentionPicker
+                mentions={mentions}
+                prompt={prompt}
+                onChange={setPrompt}
+                editor={promptEditor}
+              />
               <button
                 className="video-generate"
                 disabled={busy || !prompt.trim()}

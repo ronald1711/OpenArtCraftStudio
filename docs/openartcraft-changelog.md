@@ -1,5 +1,12 @@
 # OpenArtCraftStudio changes
 
+## Reference mentions in Image and Video studio
+
+- Attach references, then type or click `@image1`, `@video1`, or `@audio1`. Video frame mode also offers `@startframe` and `@endframe`.
+- Reference chips show image previews. Aliases stay with their files across reorder/removal; missing or inactive references block submission with an explanation.
+- Before sending, mentions become descriptions of the corresponding position in the provider request. Model support and interpretation still determine the result.
+
+
 ## 2026-12-09 — Image library reference button
 
 - Added a visible library-reference button below the image reference deck in Image studio.

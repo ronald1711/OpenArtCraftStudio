@@ -26,3 +26,10 @@ References use `input_references` with typed `image_url`, `video_url` or `audio_
 ## Video studio layout
 
 A compact left composer contains model selection, inspiration and prompt. Model search and output settings expand on demand. A separate results panel shows local jobs, playback and costs; an empty-state card explains the next step. At widths below 900px the panels stack. The frame/reference control is a labeled group of pressed-state buttons, reachable by keyboard. Original CSS artwork and theme tokens provide visual structure without using Higgsfield assets.
+
+
+## Mentioning references in the prompt
+
+Attach files first. Click a reference chip below the prompt, or type `@` to filter the chips. `@image1`, `@video1`, and `@audio1` refer to their attached media; in frame mode use `@startframe` and `@endframe`. Example: “Animate the person in @image1 using the movement in @video1.” Image studio also supports image mentions.
+
+Aliases remain bound to the selected file when the list is reordered. Removing a mentioned file (or switching to a mode where it is inactive) blocks submission until the mention is removed or corrected. The app translates mentions into descriptions of the actual attachment positions; these are not provider-native handles and model adherence is not guaranteed. No additional generation request is made for this translation.

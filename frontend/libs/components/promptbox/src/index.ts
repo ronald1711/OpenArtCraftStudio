@@ -25,3 +25,4 @@ export * from "./lib/deck/ReferenceDeck";
 export * from "./lib/deck/KeyframeCards";
 export * from "./lib/deck/useDeckMedia";
 export * from "./lib/deck/usePromptBoxDrop";
+export * from "./lib/referenceMentions";
