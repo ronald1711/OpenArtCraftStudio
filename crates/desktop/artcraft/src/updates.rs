@@ -12,7 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::core::state::task_database::TaskDatabase;
 use crate::version::ARTCRAFT_VERSION;
 
-const APP: App = App { bundle_id_override: Some("ai.artcraft.app"), ..App::new("artcraft", "ArtCraft", "Create images and video", "storytold/artcraft") };
+const APP: App = App { bundle_id_override: Some("net.openartcraftstudio.desktop"), ..App::new("artcraft", "ArtCraft", "Create images and video", "ronald1711/OpenArtCraftStudio") };
 
 #[derive(Default)]
 pub struct Updates {
@@ -347,7 +347,7 @@ mod tests {
     assert!(!update_info(Some(&release), true, true).can_install);
     assert!(!update_info(None, true, false).can_install);
     assert_eq!(update_info(Some(&release), false, false).maybe_available_version.as_deref(), Some("artcraft-v99.0.0"));
-    assert_eq!(APP.bundle_id(), "ai.artcraft.app");
+    assert_eq!(APP.bundle_id(), "net.openartcraftstudio.desktop");
   }
 
   #[test]
