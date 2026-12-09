@@ -47,7 +47,7 @@ pub async fn poll_openrouter_tasks(
 
     match jobs.state(job_id) {
       None => handle_openrouter_failure(app_handle, task_database, task, INTERRUPTED_REASON).await,
-      Some(OpenRouterJobState::Queued(_)) => start_job(&jobs, job_id, credential_cache),
+      Some(OpenRouterJobState::Queued(_)) => start_job(&jobs, job_id, credential_cache, app_data_root),
       Some(OpenRouterJobState::Running) => {},
       Some(OpenRouterJobState::Finished(finished)) => {
         let result = handle_openrouter_complete(
@@ -94,8 +94,8 @@ pub fn prune_openrouter_jobs(app_handle: &AppHandle, pending_tasks: &[Task]) {
 }
 
 /// Sends a queued job's requests in the background; the result lands back in `jobs`.
-fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCredentialLoadingCache) {
-  let Some(requests) = jobs.start(job_id) else {
+fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCredentialLoadingCache, root: &AppDataRoot) {
+  let Some(mut requests) = jobs.start(job_id) else {
     return;
   };
   let Some(api_key) = load_openrouter_api_key(credential_cache) else {
@@ -106,10 +106,21 @@ fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCre
 
   info!("[OpenRouterPolling] Sending job {} ({} request(s))", job_id, requests.len());
 
+  let config = match crate::core::commands::providers::gateway_config_command::GatewayConfig::load(root) {
+    Ok(config) => config,
+    Err(err) => { jobs.fail(job_id, err); return; }
+  };
+  if !config.endpoint.is_empty() {
+    for request in &mut requests {
+      request.model = if config.model_override.is_empty() { format!("{}{}", config.model_prefix, request.model) } else { config.model_override.clone() };
+    }
+  }
   let prompt = requests.first().map(|r| r.prompt.clone()).unwrap_or_default();
   let (jobs, job_id) = (jobs.clone(), job_id.to_string());
   tauri::async_runtime::spawn(async move {
-    let client = RouterClient::OpenRouter(RouterOpenRouterClient::new_from_raw_key(&api_key));
+    let mut client = RouterOpenRouterClient::new_from_raw_key(&api_key);
+    if !config.endpoint.is_empty() { client = client.with_api_base(config.endpoint); }
+    let client = RouterClient::OpenRouter(client);
     let request = ImageGenerationRequest::OpenRouter(OpenRouterImageRequestState { requests });
     match request.send_request(&client).await {
       Ok(GenerateImageResponse::OpenRouter(payload)) => {

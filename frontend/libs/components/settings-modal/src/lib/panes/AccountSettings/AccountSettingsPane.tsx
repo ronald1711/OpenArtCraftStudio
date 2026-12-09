@@ -1,3 +1,4 @@
+import { GatewaySettings } from "./GatewaySettings";
 import { ArtcraftAccountBlock } from "./ArtcraftAccountBlock";
 import { ProviderAccountBlock } from "./ProviderAccountBlock";
 import { GrokGetCredentialInfo, MidjourneyGetCredentialInfo } from "@storyteller/tauri-api";
@@ -29,6 +30,7 @@ export const AccountSettingsPane = ({
         getCredentialInfo={MidjourneyGetCredentialInfo}
       />
       <hr className="border-ui-panel-border" />
+      <GatewaySettings />
       <OpenRouterKeyBlock />
     </div>
   );

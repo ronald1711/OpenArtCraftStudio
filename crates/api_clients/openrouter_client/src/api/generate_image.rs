@@ -22,7 +22,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 /// OpenRouter's app attribution headers.
 const APP_REFERER: &str = "https://getartcraft.com";
-const APP_TITLE: &str = "ArtCraft";
+const APP_TITLE: &str = "OpenArtCraftStudio";
 
 pub struct GenerateImageArgs<'a> {
   pub api_key: &'a OpenRouterApiKey,
@@ -151,14 +151,19 @@ impl OpenRouterImage {
 }
 
 pub async fn generate_image(args: GenerateImageArgs<'_>) -> Result<OpenRouterImageResponse, OpenRouterError> {
-  let url = format!("{}/images", resolve_api_base(args.maybe_api_base));
+  let base = resolve_api_base(args.maybe_api_base);
+  let gateway = base.ends_with("/images/generations");
+  let url = if gateway { base } else { format!("{base}/images") };
+  let body = if gateway { gateway_body(args.request)? } else {
+    serde_json::to_value(args.request).map_err(|e| OpenRouterError::BadResponse(e.to_string()))?
+  };
   info!("OpenRouter image generation: model={} n={:?} references={}", args.request.model, args.request.n, args.request.input_references.len());
-  let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).build()?;
+  let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).redirect(reqwest::redirect::Policy::none()).build()?;
   let response = client.post(&url)
     .bearer_auth(&args.api_key.api_key)
     .header("HTTP-Referer", APP_REFERER)
     .header("X-Title", APP_TITLE)
-    .json(args.request)
+    .json(&body)
     .send()
     .await?;
   let status = response.status();
@@ -167,6 +172,21 @@ pub async fn generate_image(args: GenerateImageArgs<'_>) -> Result<OpenRouterIma
     return Err(OpenRouterError::from_status(status.as_u16(), &body));
   }
   decode_response(&body)
+}
+
+fn gateway_body(request: &OpenRouterImageRequest) -> Result<serde_json::Value, OpenRouterError> {
+  if !request.input_references.is_empty() {
+    return Err(OpenRouterError::BadResponse("This gateway supports text-to-image only; reference images are not forwarded. Use direct OpenRouter for references.".into()));
+  }
+  let ratio = serde_json::to_value(request.aspect_ratio).unwrap_or_default();
+  let ratio = ratio.as_str().unwrap_or("1:1");
+  let (w, h) = ratio.split_once(':').and_then(|(w,h)| Some((w.parse::<u32>().ok()?,h.parse::<u32>().ok()?))).unwrap_or((1,1));
+  let side = match request.resolution { Some(OpenRouterResolution::HalfK) => 512, Some(OpenRouterResolution::TwoK) => 2048, Some(OpenRouterResolution::FourK) => 4096, _ => 1024 };
+  let width = ((side * w / w.max(h)) / 8).max(1) * 8;
+  let height = ((side * h / w.max(h)) / 8).max(1) * 8;
+  let mut body = serde_json::json!({"model": request.model, "prompt": request.prompt, "n": request.n.unwrap_or(1), "size": format!("{width}x{height}"), "response_format": "b64_json"});
+  if let Some(quality) = request.quality { body["quality"] = serde_json::to_value(quality).unwrap_or_default(); }
+  Ok(body)
 }
 
 /// Precedence: the explicit base, then `ENV_OPENROUTER_CUSTOM_API_BASE`, then OpenRouter.
@@ -219,6 +239,23 @@ mod tests {
   use tokio::net::TcpListener;
 
   use super::*;
+
+  #[tokio::test]
+  async fn gateway_uses_exact_endpoint_and_openai_image_body() {
+    let (base, seen) = serve_once("200 OK", json!({"data":[{"b64_json":STANDARD.encode(b"png")}]}).to_string()).await;
+    let endpoint = format!("{base}/v1/images/generations");
+    let request = OpenRouterImageRequest { model: "openrouter/google/test".into(), prompt: "a fox".into(), n: Some(1), resolution: Some(OpenRouterResolution::TwoK), aspect_ratio: Some(OpenRouterAspectRatio::SixteenByNine), quality: None, input_references: Vec::new() };
+    let key = OpenRouterApiKey::from_str("test-key");
+    generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&endpoint) }).await.unwrap();
+    let raw = seen.lock().unwrap().clone();
+    assert!(raw.starts_with("POST /v1/images/generations "));
+    let body: serde_json::Value = serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+    assert_eq!(body["size"], "2048x1152");
+    assert_eq!(body["model"], "openrouter/google/test");
+    assert_eq!(body["response_format"], "b64_json");
+    let with_reference = OpenRouterImageRequest { input_references: vec![OpenRouterInputReference::from_url("https://example.com/image.png")], ..request };
+    assert!(gateway_body(&with_reference).is_err());
+  }
 
   #[test]
   fn requests_leave_out_unset_options() {

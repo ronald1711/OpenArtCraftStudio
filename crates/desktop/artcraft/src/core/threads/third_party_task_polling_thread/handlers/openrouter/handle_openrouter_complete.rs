@@ -44,6 +44,12 @@ pub async fn handle_openrouter_complete(
   task: &Task,
   finished: &FinishedOpenRouterJob,
 ) -> Result<(), Box<dyn std::error::Error>> {
+  // Gateway results stay on this computer, including when signed into ArtCraft.
+  let gateway = crate::core::commands::providers::gateway_config_command::GatewayConfig::load(app_data_root)?;
+  if !gateway.endpoint.is_empty() {
+    let kept = keep_finished_images(jobs, job_id, app_data_root, task, finished)?;
+    return complete_kept_openrouter_images(app_handle, app_env_configs, task_database, task, &kept).await;
+  }
   let Some(creds) = storyteller_creds_manager.get_signed_in_credentials()? else {
     let kept = keep_finished_images(jobs, job_id, app_data_root, task, finished)?;
     return complete_kept_openrouter_images(app_handle, app_env_configs, task_database, task, &kept).await;

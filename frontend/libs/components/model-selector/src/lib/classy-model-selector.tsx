@@ -284,6 +284,7 @@ export function ClassyModelSelector({
       ? getCreatorIcon(selectedModel.creator)
       : modelList.find((i) => i.selected)?.icon;
     return (
+      <div className="flex items-center gap-2">
       <Tooltip content="Model" position="top" className="z-50" closeOnClick>
         <PopoverMenu
           items={embeddedList}
@@ -303,6 +304,21 @@ export function ClassyModelSelector({
           }
         />
       </Tooltip>
+      {showProviderSelection && selectedModel && selectedModel.getProviders().length > 1 && (
+        <select
+          aria-label="Generation provider"
+          className="rounded border border-ui-controls-border bg-ui-controls px-2 py-1 text-base-fg"
+          value={selectedProvider ?? selectedModel.getProviders()[0]}
+          onChange={(event) => setSelectedProvider(page, selectedModel.id, event.target.value as GenerationProvider)}
+        >
+          {selectedModel.getProviders().map((provider) => (
+            <option key={provider} value={provider}>
+              {provider === GenerationProvider.OpenRouter ? "OpenRouter / Gateway" : getProviderDisplayName(provider)}
+            </option>
+          ))}
+        </select>
+      )}
+      </div>
     );
   }
 

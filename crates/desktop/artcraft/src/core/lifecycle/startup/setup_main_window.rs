@@ -9,7 +9,7 @@ pub async fn setup_main_window(
 
   let win_builder =
       WebviewWindowBuilder::new(app, MAIN_WINDOW_NAME, WebviewUrl::default())
-          .title("ArtCraft")
+          .title("OpenArtCraftStudio")
           .resizable(true)
           .fullscreen(false)
           .background_color(Color(0, 0, 0, 0))

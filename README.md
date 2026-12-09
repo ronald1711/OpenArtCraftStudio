@@ -1,3 +1,9 @@
+# OpenArtCraftStudio
+
+Personal ArtCraft fork with OpenRouter / 9router image generation and a separate macOS app. See [setup, limitations and build instructions](OPENARTCRAFTSTUDIO.md).
+
+---
+
 <h1 align="center">ArtCraft</h1>
 
 <p align="center">
