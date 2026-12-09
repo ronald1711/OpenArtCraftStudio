@@ -372,6 +372,6 @@ mod tests {
   }
 
   fn request() -> OpenRouterImageRequest {
-    OpenRouterImageRequest { model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() }
+    OpenRouterImageRequest { parameter_overrides: None, model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() }
   }
 }

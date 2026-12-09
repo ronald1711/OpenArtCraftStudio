@@ -31,7 +31,7 @@ pub fn build_openrouter(builder: GenerateImageRequestBuilder) -> Result<ImageGen
   let count = plan_count(builder.image_batch_count, builder.request_mismatch_mitigation_strategy)?;
   let input_references = plan_references(builder.image_inputs.clone(), spec)?;
   let template = OpenRouterImageRequest {
-    model: spec.slug.to_owned(),
+    parameter_overrides: None, model: spec.slug.to_owned(),
     prompt: builder.prompt.clone().unwrap_or_default(),
     n: None,
     resolution: builder.resolution.and_then(|r| plan_resolution(r, spec)),

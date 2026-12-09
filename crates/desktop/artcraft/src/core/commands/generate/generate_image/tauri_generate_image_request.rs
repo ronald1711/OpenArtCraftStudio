@@ -13,6 +13,7 @@ use crate::core::commands::response::success_response_wrapper::SerializeMarker;
 
 #[derive(Deserialize, Debug)]
 pub struct TauriGenerateImageRequest {
+  pub dynamic_image: Option<crate::core::commands::providers::dynamic_image::DynamicImage>,
   /// The provider to use (defaults to Artcraft/Storyteller).
   /// Not all (provider, model) combinations are valid.
   pub provider: Option<GenerationProvider>,

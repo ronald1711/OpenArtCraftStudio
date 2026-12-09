@@ -151,6 +151,22 @@ async fn handle_openrouter(
     ))?;
 
   let image_inputs = resolve_image_inputs(request, api_host).await?;
+  if let Some(dynamic) = &request.dynamic_image {
+    use openrouter_client::api::generate_image::{OpenRouterImageRequest, OpenRouterInputReference};
+    let references = match image_inputs {
+      Some(ImageListRef::Urls(urls)) => urls.into_iter().map(|url| OpenRouterInputReference::from_url(url.to_string())).collect::<Vec<_>>(),
+      _ => Vec::new(),
+    };
+    crate::core::commands::providers::dynamic_image::validate(dynamic, references.len()).await
+      .map_err(|error| GenerateError::NotYetImplemented(error))?;
+    let job_id = format!("openrouter_{}", generate_random_uuid());
+    openrouter_jobs.queue(&job_id, vec![OpenRouterImageRequest {
+      model: dynamic.model.clone(), prompt: request.prompt.clone().unwrap_or_default(),
+      parameter_overrides: Some(dynamic.parameters.clone()), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: references,
+    }]);
+    return Ok(TaskEnqueueSuccess { task_type: TaskType::ImageGeneration, model: Some(tauri_image_model_to_generation_model(tauri_model)), provider: GenerationProvider::OpenRouter, provider_job_id: Some(job_id), maybe_queue_status_url: None, maybe_queue_response_url: None, maybe_prompt_token: None });
+  }
+
 
   let router_request = GenerateImageRequestBuilder {
     model: router_model,

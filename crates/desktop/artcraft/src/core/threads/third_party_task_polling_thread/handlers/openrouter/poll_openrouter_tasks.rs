@@ -112,6 +112,7 @@ fn start_job(jobs: &OpenRouterJobs, job_id: &str, credential_cache: &ProviderCre
   };
   if !config.endpoint.is_empty() {
     for request in &mut requests {
+      if request.parameter_overrides.is_some() { continue; }
       request.model = if config.model_override.is_empty() { format!("{}{}", config.model_prefix, request.model) } else { config.model_override.clone() };
     }
   }

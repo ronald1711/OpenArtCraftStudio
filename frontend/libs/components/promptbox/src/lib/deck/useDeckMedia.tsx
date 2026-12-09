@@ -1,3 +1,4 @@
+import { prepareReferenceImage } from "../common/prepareReferenceImage";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GalleryItem, GalleryModal } from "@storyteller/ui-gallery-modal";
 import { type UploadMediaFn } from "@storyteller/api";
@@ -63,6 +64,7 @@ export interface UseDeckMediaOptions<
    * upload paths are used.
    */
   ownGalleryModal?: boolean;
+  normalizeRasterReferences?: boolean;
 }
 
 const randomId = () => Math.random().toString(36).substring(7);
@@ -141,6 +143,7 @@ export function useDeckMedia<
   uploadVideo,
   uploadAudio,
   ownGalleryModal,
+  normalizeRasterReferences = false,
 }: UseDeckMediaOptions<TImage, TVideo, TAudio>) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoFileInputRef = useRef<HTMLInputElement>(null);
@@ -268,7 +271,10 @@ export function useDeckMedia<
         ? files.slice(0, 1)
         : files.slice(0, availableSlots);
 
-    for (const file of filesToProcess) {
+    for (const original of filesToProcess) {
+      let file: File;
+      try { file=normalizeRasterReferences ? await prepareReferenceImage(original) : original; }
+      catch (error) { toast.error(error instanceof Error ? error.message : "Could not read reference image"); continue; }
       // Register the slot synchronously (spinner card + slot accounting)…
       const entryId = randomId();
       if (uploadTarget === "end") {
@@ -327,7 +333,7 @@ export function useDeckMedia<
       };
 
       if (uploadImage) {
-        await uploadImage({
+        try { await uploadImage({
           title: randomTitle("reference-image"),
           assetFile: file,
           progressCallback: (newState) => {
@@ -340,7 +346,7 @@ export function useDeckMedia<
               fail();
             }
           },
-        });
+        }); } catch { fail(); toast.error("Reference upload failed. Check your connection and try again."); }
       } else {
         commit("");
       }

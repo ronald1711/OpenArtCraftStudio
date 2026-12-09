@@ -108,7 +108,7 @@ mod tests {
   }
 
   fn state(requests: usize) -> OpenRouterImageRequestState {
-    let request = OpenRouterImageRequest { model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
     OpenRouterImageRequestState { requests: vec![request; requests] }
   }
 

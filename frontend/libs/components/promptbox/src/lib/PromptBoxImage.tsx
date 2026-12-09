@@ -41,6 +41,7 @@ import { v4 as uuidv4 } from "uuid";
 import { PromptLengthCounter, isOverPromptLimit } from "./PromptLengthCounter";
 
 interface PromptBoxImageProps {
+  dynamicImage?: { model: string; parameters: Record<string, string | number> };
   useJobContext: () => JobContextType;
   uploadImage?: ({
     title,
@@ -68,6 +69,7 @@ interface PromptBoxImageProps {
 }
 
 export const PromptBoxImage = ({
+  dynamicImage,
   useJobContext,
   uploadImage,
   onEnqueuePressed,
@@ -80,8 +82,8 @@ export const PromptBoxImage = ({
 }: PromptBoxImageProps) => {
   useSignals();
   const selectedModel = useMemo(
-    () => imageModelForProvider(catalogModel, selectedProvider),
-    [catalogModel, selectedProvider],
+    () => dynamicImage ? catalogModel : imageModelForProvider(catalogModel, selectedProvider),
+    [catalogModel, selectedProvider, dynamicImage],
   );
   const isDirectMidjourney = selectedProvider === GenerationProvider.Midjourney;
 
@@ -131,7 +133,7 @@ export const PromptBoxImage = ({
   const enterToGenerate = useEnterToGenerateStore((s) => s.enabled);
 
   const maxImagePromptCount = Math.max(
-    1,
+    dynamicImage ? 0 : 1,
     selectedModel?.maxImagePromptCount ?? 1,
   );
 
@@ -141,6 +143,7 @@ export const PromptBoxImage = ({
     maxImages: maxImagePromptCount,
     uploadImage: uploadImage as UploadMediaFn | undefined,
     ownGalleryModal: true,
+    normalizeRasterReferences: selectedProvider === GenerationProvider.OpenRouter,
   });
 
   // Drag & drop / paste onto the box bounds. Images are the only reference
@@ -371,6 +374,10 @@ export const PromptBoxImage = ({
       return;
     }
 
+    if (referenceImages.length > maxImagePromptCount) {
+      toast.error(`This model accepts at most ${maxImagePromptCount} reference images. Remove the extra references first.`);
+      return;
+    }
     console.debug("Selected model:", selectedModel);
     console.debug("Prompt:", prompt);
 
@@ -388,6 +395,7 @@ export const PromptBoxImage = ({
     try {
       const request: GenerateImageRequest = {
         prompt: prompt,
+        dynamic_image: dynamicImage,
         model: selectedModel,
         batch_size: generationCount,
         frontend_caller: "text_to_image",
@@ -425,7 +433,7 @@ export const PromptBoxImage = ({
         refImageUrls: referenceImages?.map((img) => img.url).filter(Boolean),
         modelType: (selectedModel as any)?.tauriId || String(selectedModel),
         timestamp: Date.now(),
-        batchCount: generationCount,
+        batchCount: Number(dynamicImage?.parameters.n ?? generationCount),
       });
 
       console.debug("Image Generation Request", request);
@@ -563,13 +571,13 @@ export const PromptBoxImage = ({
               )}
             </div>
             <div className="flex items-center gap-1.5">
-              <GenerationCountPicker
+              {!dynamicImage && <GenerationCountPicker
                 currentModel={selectedModel}
                 currentCount={generationCount}
                 handleCountChange={(count) => {
                   setGenerationCount(count);
                 }}
-              />
+              />}
               <PromptClearAllButton
                 onClick={handleClearAll}
                 disabled={!hasClearableContent}

@@ -1,3 +1,4 @@
+import { useDynamicImageModels } from "./DynamicImageModels";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { JobContextType } from "@storyteller/common";
 import { PromptBoxImage } from "@storyteller/ui-promptbox";
@@ -46,6 +47,7 @@ interface TextToImageProps {
 }
 
 const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
+  const dynamic = useDynamicImageModels();
   const textToImageModelList = useTextToImagePageModelList();
   const startBatch = useTextToImageStore((s) => s.startBatch);
   const promptContentRef = useRef<HTMLDivElement>(null);
@@ -191,23 +193,24 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
                 return jobContext;
               }}
               uploadImage={UploadImageMedia}
-              selectedModel={selectedImageModel}
-              selectedProvider={selectedProvider}
+              dynamicImage={dynamic.request}
+              selectedModel={dynamic.model ?? selectedImageModel}
+              selectedProvider={dynamic.model ? GenerationProvider.OpenRouter : selectedProvider}
               imageMediaId={imageMediaId}
               url={imageUrl ?? undefined}
-              credits={imageCredits}
+              credits={dynamic.model ? null : imageCredits}
               modelSelector={
-                <ClassyModelSelector
+                <div className="flex flex-col gap-2">{dynamic.picker}{!dynamic.model && <ClassyModelSelector
                   variant="embedded"
                   items={textToImageModelList}
                   page={PAGE_ID}
-                />
+                />}</div>
               }
               onEnqueuePressed={async (prompt, count, subscriberId) => {
-                const modelLabel = selectedImageModel?.fullName ?? "";
+                const modelLabel = (dynamic.model ?? selectedImageModel)?.fullName ?? "";
                 startBatch(
                   prompt,
-                  count,
+                  Number(dynamic.request?.parameters.n ?? count),
                   modelLabel,
                   subscriberId,
                   selectedImageModel?.creator,
@@ -222,7 +225,7 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
       }
       bottomRight={
         <>
-          <CostCalculatorButton modelPage={PAGE_ID} />
+          {dynamic.model ? <span className="text-xs text-base-fg">Actual API cost: Settings → Accounts</span> : <CostCalculatorButton modelPage={PAGE_ID} />}
           <HelpMenuButton />
         </>
       }

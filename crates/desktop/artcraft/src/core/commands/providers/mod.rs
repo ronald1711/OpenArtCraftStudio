@@ -10,3 +10,5 @@ pub mod provider_profiles_command;
 pub mod provider_catalog_command;
 
 pub mod provider_models_command;
+
+pub mod dynamic_image;

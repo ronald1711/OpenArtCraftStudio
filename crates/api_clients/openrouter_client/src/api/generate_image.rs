@@ -35,6 +35,8 @@ pub struct GenerateImageArgs<'a> {
 /// out rather than sent.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OpenRouterImageRequest {
+  #[serde(skip)]
+  pub parameter_overrides: Option<serde_json::Value>,
   /// The model slug, eg. `google/gemini-3-pro-image`.
   pub model: String,
   pub prompt: String,
@@ -154,9 +156,17 @@ pub async fn generate_image(args: GenerateImageArgs<'_>) -> Result<OpenRouterIma
   let base = resolve_api_base(args.maybe_api_base);
   let gateway = base.ends_with("/images/generations");
   let url = if gateway { base } else { format!("{base}/images") };
-  let body = if gateway { gateway_body(args.request)? } else {
+  let mut body = if gateway { gateway_body(args.request)? } else {
     serde_json::to_value(args.request).map_err(|e| OpenRouterError::BadResponse(e.to_string()))?
   };
+  if let Some(parameters) = &args.request.parameter_overrides {
+    if gateway { body["_openartcraft_image_options"] = serde_json::json!(true); }
+    // Dynamic models use exact capability-backed values, never legacy model defaults.
+    for key in ["size", "resolution", "aspect_ratio", "quality", "n"] { body.as_object_mut().map(|b| b.remove(key)); }
+    if let Some(parameters) = parameters.as_object() {
+      for (key, value) in parameters { body[key] = value.clone(); }
+    }
+  }
   info!("OpenRouter image generation: model={} n={:?} references={}", args.request.model, args.request.n, args.request.input_references.len());
   let client = reqwest::Client::builder().timeout(REQUEST_TIMEOUT).redirect(reqwest::redirect::Policy::none()).build()?;
   let response = client.post(&url)
@@ -245,7 +255,7 @@ mod tests {
   async fn gateway_uses_exact_endpoint_and_openai_image_body() {
     let (base, seen) = serve_once("200 OK", json!({"data":[{"b64_json":STANDARD.encode(b"png")}]}).to_string()).await;
     let endpoint = format!("{base}/v1/images/generations");
-    let request = OpenRouterImageRequest { model: "openrouter/google/test".into(), prompt: "a fox".into(), n: Some(1), resolution: Some(OpenRouterResolution::TwoK), aspect_ratio: Some(OpenRouterAspectRatio::SixteenByNine), quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "openrouter/google/test".into(), prompt: "a fox".into(), n: Some(1), resolution: Some(OpenRouterResolution::TwoK), aspect_ratio: Some(OpenRouterAspectRatio::SixteenByNine), quality: None, input_references: Vec::new() };
     let key = OpenRouterApiKey::from_str("test-key");
     generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&endpoint) }).await.unwrap();
     let raw = seen.lock().unwrap().clone();
@@ -259,12 +269,26 @@ mod tests {
   }
 
   #[tokio::test]
+  async fn dynamic_settings_survive_transport_without_legacy_size_defaults() {
+    for gateway in [false, true] {
+      let (base, seen) = serve_once("200 OK", json!({"data":[{"b64_json":STANDARD.encode(b"png")}]}).to_string()).await;
+      let endpoint = if gateway { format!("{base}/v1/images/generations") } else { base };
+      let request = OpenRouterImageRequest { parameter_overrides: Some(json!({"resolution":"1.5K","aspect_ratio":"9:19.5","background":"transparent","n":1})), model:"bytedance-seed/seedream-5-0-pro".into(), prompt:"test".into(), n:Some(4), resolution:Some(OpenRouterResolution::FourK), aspect_ratio:None, quality:None, input_references:vec![] };
+      generate_image(GenerateImageArgs { api_key:&OpenRouterApiKey::from_str("test"), request:&request, maybe_api_base:Some(&endpoint) }).await.unwrap();
+      let raw=seen.lock().unwrap().clone();
+      let body:serde_json::Value=serde_json::from_str(raw.split_once("\r\n\r\n").unwrap().1).unwrap();
+      assert_eq!(body["resolution"],"1.5K"); assert_eq!(body["aspect_ratio"],"9:19.5"); assert_eq!(body["n"],1); assert!(body.get("size").is_none());
+      assert_eq!(body.get("_openartcraft_image_options").is_some(),gateway);
+    }
+  }
+
+  #[tokio::test]
   async fn reference_images_reach_both_gateway_and_direct_endpoints() {
     for gateway in [false, true] {
       let (base, seen) = serve_once("200 OK", json!({"data":[{"b64_json":STANDARD.encode(b"png")}]}).to_string()).await;
       let endpoint = if gateway { format!("{base}/v1/images/generations") } else { base };
       let references = vec![OpenRouterInputReference::from_url("data:image/png;base64,cG5n"), OpenRouterInputReference::from_url("https://example.com/second.png")];
-      let request = OpenRouterImageRequest { model: "google/gemini-2.5-flash-image".into(), prompt: "Combine the references".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: references.clone() };
+      let request = OpenRouterImageRequest { parameter_overrides: None, model: "google/gemini-2.5-flash-image".into(), prompt: "Combine the references".into(), n: Some(1), resolution: None, aspect_ratio: None, quality: None, input_references: references.clone() };
       let key = OpenRouterApiKey::from_str("test-key");
       generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&endpoint) }).await.unwrap();
       let raw = seen.lock().unwrap().clone();
@@ -276,7 +300,7 @@ mod tests {
 
   #[test]
   fn requests_leave_out_unset_options() {
-    let request = OpenRouterImageRequest { model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
     assert_eq!(serde_json::to_value(&request).unwrap(), json!({ "model": "google/gemini-3-pro-image", "prompt": "a fox" }));
     let full = OpenRouterImageRequest { n: Some(2), resolution: Some(OpenRouterResolution::TwoK), aspect_ratio: Some(OpenRouterAspectRatio::SixteenByNine), quality: Some(OpenRouterQuality::XHigh), input_references: vec![OpenRouterInputReference::from_url("https://cdn/x.png")], ..request };
     assert_eq!(serde_json::to_value(&full).unwrap(), json!({
@@ -308,7 +332,7 @@ mod tests {
   async fn generate_image_talks_to_the_api() {
     let png = STANDARD.encode(b"\x89PNG-fake");
     let (base, seen) = serve_once("200 OK", json!({ "data": [{ "b64_json": png, "media_type": "image/png" }], "usage": { "cost": 0.03 } }).to_string()).await;
-    let request = OpenRouterImageRequest { model: "bytedance-seed/seedream-4.5".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: Some(OpenRouterAspectRatio::OneByOne), quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "bytedance-seed/seedream-4.5".into(), prompt: "a fox".into(), n: Some(1), resolution: None, aspect_ratio: Some(OpenRouterAspectRatio::OneByOne), quality: None, input_references: Vec::new() };
     let key = OpenRouterApiKey::from_str("sk-or-test");
     let response = generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&base) }).await.unwrap();
     assert_eq!(response.images[0].bytes, b"\x89PNG-fake");
@@ -321,7 +345,7 @@ mod tests {
   #[tokio::test]
   async fn generate_image_reports_billing_errors() {
     let (base, _) = serve_once("402 Payment Required", r#"{"error":{"code":402,"message":"Insufficient credits"}}"#.to_owned()).await;
-    let request = OpenRouterImageRequest { model: "m".into(), prompt: "p".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "m".into(), prompt: "p".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
     let key = OpenRouterApiKey::from_str("sk-or-test");
     let err = generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(&base) }).await.unwrap_err();
     assert!(err.is_billing_error(), "{err}");
@@ -330,7 +354,7 @@ mod tests {
   #[tokio::test]
   #[ignore] // calls the live API (free: a bad key is refused before anything runs)
   async fn live_api_refuses_a_bad_key() {
-    let request = OpenRouterImageRequest { model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
+    let request = OpenRouterImageRequest { parameter_overrides: None, model: "google/gemini-3-pro-image".into(), prompt: "a fox".into(), n: None, resolution: None, aspect_ratio: None, quality: None, input_references: Vec::new() };
     let key = OpenRouterApiKey::from_str("sk-or-v1-invalid-key-for-artcraft-tests");
     let err = generate_image(GenerateImageArgs { api_key: &key, request: &request, maybe_api_base: Some(OPENROUTER_API_BASE) }).await.unwrap_err();
     assert!(matches!(err, OpenRouterError::InvalidApiKey(_)), "{err}");

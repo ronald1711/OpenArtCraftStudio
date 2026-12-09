@@ -7,11 +7,11 @@ use super::gateway_config_command::GatewayConfig;
 use super::provider_catalog_command::Catalog;
 
 #[derive(Serialize)]
-pub struct ProviderModel { pub id: String, pub name: String, pub image_support: Option<bool>, pub catalog_only: bool }
+pub struct ProviderModel { pub id: String, pub name: String, pub image_support: Option<bool>, pub catalog_only: bool, pub supported_parameters: Value }
 
 fn models_url(config: &GatewayConfig) -> Result<String, String> {
   config.validate()?;
-  if config.endpoint.is_empty() { return Ok("https://openrouter.ai/api/v1/models?output_modalities=image".into()); }
+  if config.endpoint.is_empty() { return Ok("https://openrouter.ai/api/v1/images/models".into()); }
   Ok(format!("{}/models", config.endpoint.trim_end_matches("/images/generations")))
 }
 
@@ -22,7 +22,7 @@ fn parse_models(value: Value) -> Result<Vec<ProviderModel>, String> {
     let Some(id) = row.get("id").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 500) else { continue; };
     let outputs = row.pointer("/architecture/output_modalities").or_else(|| row.get("output_modalities")).and_then(Value::as_array);
     let image_support = outputs.map(|values| values.iter().any(|v| v.as_str() == Some("image")));
-    models.push(ProviderModel { id: id.into(), name: row.get("name").and_then(Value::as_str).unwrap_or(id).chars().take(500).collect(), image_support, catalog_only: false });
+    models.push(ProviderModel { id: id.into(), name: row.get("name").and_then(Value::as_str).unwrap_or(id).chars().take(500).collect(), image_support, catalog_only: false, supported_parameters: row.get("supported_parameters").filter(|p| p.is_object()).cloned().unwrap_or(Value::Null) });
   }
   models.sort_by(|a,b| a.id.cmp(&b.id)); models.dedup_by(|a,b| a.id == b.id);
   Ok(models)
@@ -50,7 +50,7 @@ pub async fn provider_models_command(root: State<'_, AppDataRoot>, config: Gatew
   // 9router's standard model list contains chat models only. Supplement its
   // OpenRouter route with the public image catalog, never with the gateway key.
   if !config.endpoint.is_empty() && config.model_prefix == "openrouter/" {
-    let images = fetch_models(&client, "https://openrouter.ai/api/v1/models?output_modalities=image", None).await
+    let images = fetch_models(&client, "https://openrouter.ai/api/v1/images/models", None).await
       .map_err(|error| format!("Gateway reached, but its supplemental image catalog failed: {error}"))?;
     for mut model in images {
       model.id = format!("openrouter/{}", model.id); model.catalog_only = true;
