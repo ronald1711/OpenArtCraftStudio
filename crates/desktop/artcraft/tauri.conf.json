@@ -62,7 +62,8 @@
           "https://*.fakeyou.com",
           "https://*.storyteller.ai",
           "ipc://localhost",
-          "tauri://localhost"
+          "tauri://localhost",
+          "asset://localhost"
         ],
         "script-src": [
           "'self'",
