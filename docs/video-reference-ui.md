@@ -11,7 +11,7 @@ Sources consulted 2026-12-09:
 
 ## Use
 
-Under Create Video choose a provider model, then Video input → Reference material. Add images, video or audio using a file upload or the corresponding library button. Locally generated images and downloaded local video jobs are included. Each selected item has a numbered preview and removal button. Describe its purpose in the prompt.
+In Video studio choose a model, then under Add your inspiration choose Reference material. Add images, video or audio using a file upload or the corresponding library button. Locally generated images and downloaded local video jobs are included. Each selected item has a numbered preview and removal button. Describe its purpose in the prompt.
 
 Frames and references are separate modes: only the active mode's media are submitted. Switching mode retains the inactive selection; switching model clears it. Some providers reject combinations or silently prioritize frames, so the app does not combine them.
 
@@ -22,3 +22,7 @@ Local application limits are 12 reference files, 20 MB each, 60 MB total. Images
 ## Provider contract
 
 References use `input_references` with typed `image_url`, `video_url` or `audio_url` objects. Frame requests use the documented `image_url` wrapper and `frame_type`. Existing polling, job persistence, error reporting and download behavior are shared.
+
+## Video studio layout
+
+A compact left composer contains model selection, inspiration and prompt. Model search and output settings expand on demand. A separate results panel shows local jobs, playback and costs; an empty-state card explains the next step. At widths below 900px the panels stack. The frame/reference control is a labeled group of pressed-state buttons, reachable by keyboard. Original CSS artwork and theme tokens provide visual structure without using Higgsfield assets.

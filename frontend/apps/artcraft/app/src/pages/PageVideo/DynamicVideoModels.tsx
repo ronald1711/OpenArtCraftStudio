@@ -1,3 +1,4 @@
+import "./video-workspace.css";
 import { GalleryModal, type GalleryItem } from "@storyteller/ui-gallery-modal";
 import { useLocalGenerations } from "@storyteller/tauri-api";
 import { localGenerationsToGalleryItems } from "@storyteller/ui-generation-list";
@@ -344,389 +345,466 @@ export function DynamicVideoModels() {
     }
   }
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-10 pt-16 text-base-fg">
-      <h1 className="text-xl font-semibold">Video models</h1>
-      <p className="text-sm">
-        {provider}. Choose a model, describe your clip and optionally add
-        supported frames. API charges apply.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          className={controls}
-          type="search"
-          aria-label="Search video models"
-          placeholder="Search name or model ID"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <label>
-          <input
-            type="checkbox"
-            checked={favoritesOnly}
-            onChange={(e) => setFavoritesOnly(e.target.checked)}
-          />{" "}
-          Favorites only
-        </label>
-        <button
-          className={controls}
-          disabled={loading}
-          onClick={() => void load()}
-        >
-          Refresh models
-        </button>
-        <span role="status">
-          {loading
-            ? "Loading models…"
-            : `${models.length} generation models · ${filtered.length} matches`}
-        </span>
-      </div>
-      <label className="block">
-        Provider video model
-        <select
-          className={`${controls} mt-1 block w-full`}
-          value={selected}
-          onChange={(e) => {
-            const m = models.find((m) => m.id === e.target.value);
-            setSelected(e.target.value);
-            setFrames({});
-            setParams(
-              m
-                ? sanitizeVideoSettings(m, saved.settings[`${scope}:${m.id}`])
-                : {},
-            );
-          }}
-        >
-          <option value="">Choose a video model</option>
-          {shown.map((m) => (
-            <option key={m.id} value={m.id}>
-              {saved.favorites.includes(`${scope}:${m.id}`) ? "★ " : ""}
-              {m.name} · {provider}
-            </option>
-          ))}
-        </select>
-      </label>
-      {model && (
-        <>
-          <div className="flex gap-2">
-            <button
-              className={controls}
-              aria-pressed={saved.favorites.includes(key)}
-              onClick={() =>
-                setSaved((old) => ({
-                  ...old,
-                  favorites: old.favorites.includes(key)
-                    ? old.favorites.filter((v) => v !== key)
-                    : [...old.favorites, key],
-                }))
-              }
-            >
-              {saved.favorites.includes(key) ? "★ Favorited" : "☆ Favorite"}
-            </button>
-            <button
-              className={controls}
-              onClick={() =>
-                setSaved((old) => ({
-                  ...old,
-                  defaults: {
-                    ...old.defaults,
-                    [scope]: old.defaults[scope] === selected ? "" : selected,
-                  },
-                }))
-              }
-            >
-              {saved.defaults[scope] === selected
-                ? "Clear default"
-                : "Set as default"}
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {Object.entries(rules)
-              .filter(
-                ([k, r]) =>
-                  [
-                    "resolution",
-                    "aspect_ratio",
-                    "duration",
-                    "quality",
-                    "size",
-                  ].includes(k) && r.values,
-              )
-              .map(([k, r]) => (
-                <label key={k}>
-                  {k.replaceAll("_", " ")}
-                  <select
-                    className={`${controls} block`}
-                    value={String(params[k] ?? "")}
-                    onChange={(e) =>
-                      update(
-                        k,
-                        e.target.value === ""
-                          ? undefined
-                          : r.values!.find((v) => String(v) === e.target.value),
-                      )
-                    }
-                  >
-                    <option value="">Provider default</option>
-                    {r.values!.map((v) => (
-                      <option key={String(v)} value={String(v)}>
-                        {String(v)}
-                        {k === "duration" ? " seconds" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            {rules.generate_audio && (
+    <section className="video-workspace text-base-fg">
+      <header className="video-workspace-header">
+        <div>
+          <span className="video-eyebrow">CREATIVE WORKSPACE</span>
+          <h1>Video studio</h1>
+          <p>Bring your ideas to life, one scene at a time.</p>
+        </div>
+        <span className="video-provider">{provider}</span>
+      </header>
+      <div className="video-workspace-grid">
+        <div className="video-composer">
+          <h2 className="video-section-title">
+            01 <span>Choose your model</span>
+          </h2>
+          <details className="video-discovery">
+            <summary>
+              Find a model <span>{models.length} available</span>
+            </summary>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className={controls}
+                type="search"
+                aria-label="Search video models"
+                placeholder="Search name or model ID"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
               <label>
-                Audio
-                <select
-                  className={`${controls} block`}
-                  value={String(params.generate_audio ?? "")}
-                  onChange={(e) =>
-                    update(
-                      "generate_audio",
-                      e.target.value === ""
-                        ? undefined
-                        : e.target.value === "true",
-                    )
-                  }
-                >
-                  <option value="">Provider default</option>
-                  <option value="true">On</option>
-                  <option value="false">Off</option>
-                </select>
-              </label>
-            )}
-            {rules.seed && (
-              <label>
-                Seed (optional)
                 <input
-                  className={`${controls} block w-36`}
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={String(params.seed ?? "")}
-                  onChange={(e) =>
-                    update(
-                      "seed",
-                      e.target.value ? Number(e.target.value) : undefined,
-                    )
-                  }
-                />
+                  type="checkbox"
+                  checked={favoritesOnly}
+                  onChange={(e) => setFavoritesOnly(e.target.checked)}
+                />{" "}
+                Favorites only
               </label>
-            )}
-          </div>
-          <div className="flex flex-wrap gap-4">
-            <div className="col-span-full space-y-3 rounded border border-ui-panel-border p-3">
-              <label className="block">
-                Video input
-                <select
+              <button
+                className={controls}
+                disabled={loading}
+                onClick={() => void load()}
+              >
+                Refresh models
+              </button>
+              <span role="status">
+                {loading
+                  ? "Loading models…"
+                  : `${models.length} generation models · ${filtered.length} matches`}
+              </span>
+            </div>
+          </details>
+          <label className="block">
+            Model
+            <select
+              className={`${controls} mt-1 block w-full`}
+              value={selected}
+              onChange={(e) => {
+                const m = models.find((m) => m.id === e.target.value);
+                setSelected(e.target.value);
+                setFrames({});
+                setParams(
+                  m
+                    ? sanitizeVideoSettings(
+                        m,
+                        saved.settings[`${scope}:${m.id}`],
+                      )
+                    : {},
+                );
+              }}
+            >
+              <option value="">Choose a video model</option>
+              {shown.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {saved.favorites.includes(`${scope}:${m.id}`) ? "★ " : ""}
+                  {m.name} · {provider}
+                </option>
+              ))}
+            </select>
+          </label>
+          {model && (
+            <>
+              <div className="video-model-actions">
+                <button
                   className={controls}
-                  value={inputMode}
-                  onChange={(e) => setInputMode(e.target.value)}
+                  aria-pressed={saved.favorites.includes(key)}
+                  onClick={() =>
+                    setSaved((old) => ({
+                      ...old,
+                      favorites: old.favorites.includes(key)
+                        ? old.favorites.filter((v) => v !== key)
+                        : [...old.favorites, key],
+                    }))
+                  }
                 >
-                  <option value="frames">Start / end frames</option>
-                  <option value="references">Reference material</option>
-                </select>
-              </label>
-              {inputMode === "references" && (
-                <>
-                  <p>
-                    Guide the character, object, style or movement. Only
-                    references are sent in this mode. Support and limits vary by
-                    model/provider; input type availability alone does not
-                    guarantee reference support.
-                  </p>
-                  <p className="text-sm">{model.description}</p>
-                  <p>
-                    Up to 12 references; 20 MB per file and 60 MB total.
-                    Describe how to use each reference in your prompt.
-                  </p>
-                  {["image", "video", "audio"]
-                    .filter((kind) =>
-                      model.input_modalities?.some((m) => m.type === kind),
+                  {saved.favorites.includes(key) ? "★ Favorited" : "☆ Favorite"}
+                </button>
+                <button
+                  className={controls}
+                  onClick={() =>
+                    setSaved((old) => ({
+                      ...old,
+                      defaults: {
+                        ...old.defaults,
+                        [scope]:
+                          old.defaults[scope] === selected ? "" : selected,
+                      },
+                    }))
+                  }
+                >
+                  {saved.defaults[scope] === selected
+                    ? "Clear default"
+                    : "Set as default"}
+                </button>
+              </div>
+              <details className="video-settings">
+                <summary>
+                  Output settings{" "}
+                  <span>
+                    {[
+                      params.duration ? `${params.duration}s` : "",
+                      params.resolution,
+                      params.aspect_ratio,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || "Provider defaults"}
+                  </span>
+                </summary>
+                <div className="video-settings-grid">
+                  {Object.entries(rules)
+                    .filter(
+                      ([k, r]) =>
+                        [
+                          "resolution",
+                          "aspect_ratio",
+                          "duration",
+                          "quality",
+                          "size",
+                        ].includes(k) && r.values,
                     )
-                    .map((kind) => (
-                      <div key={kind} className="space-y-2">
-                        <label className="block">
-                          Add {kind} reference
-                          <input
-                            type="file"
-                            aria-label={`Upload ${kind} reference`}
-                            accept={
-                              kind === "image"
-                                ? "image/png,image/jpeg,image/webp"
-                                : kind === "video"
-                                  ? "video/mp4,video/webm"
-                                  : "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg"
-                            }
-                            onChange={(e) => {
-                              if (e.target.files?.[0])
-                                void frame(
+                    .map(([k, r]) => (
+                      <label key={k}>
+                        {k.replaceAll("_", " ")}
+                        <select
+                          className={`${controls} block`}
+                          value={String(params[k] ?? "")}
+                          onChange={(e) =>
+                            update(
+                              k,
+                              e.target.value === ""
+                                ? undefined
+                                : r.values!.find(
+                                    (v) => String(v) === e.target.value,
+                                  ),
+                            )
+                          }
+                        >
+                          <option value="">Provider default</option>
+                          {r.values!.map((v) => (
+                            <option key={String(v)} value={String(v)}>
+                              {String(v)}
+                              {k === "duration" ? " seconds" : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                  {rules.generate_audio && (
+                    <label>
+                      Audio
+                      <select
+                        className={`${controls} block`}
+                        value={String(params.generate_audio ?? "")}
+                        onChange={(e) =>
+                          update(
+                            "generate_audio",
+                            e.target.value === ""
+                              ? undefined
+                              : e.target.value === "true",
+                          )
+                        }
+                      >
+                        <option value="">Provider default</option>
+                        <option value="true">On</option>
+                        <option value="false">Off</option>
+                      </select>
+                    </label>
+                  )}
+                  {rules.seed && (
+                    <label>
+                      Seed (optional)
+                      <input
+                        className={`${controls} block w-36`}
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={String(params.seed ?? "")}
+                        onChange={(e) =>
+                          update(
+                            "seed",
+                            e.target.value ? Number(e.target.value) : undefined,
+                          )
+                        }
+                      />
+                    </label>
+                  )}
+                </div>
+              </details>
+              <h2 className="video-section-title">
+                02 <span>Add your inspiration</span>
+              </h2>
+              <div className="video-inputs">
+                <div className="video-reference-section">
+                  <div
+                    className="video-mode-switch"
+                    role="group"
+                    aria-label="Video input"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={inputMode === "frames"}
+                      onClick={() => setInputMode("frames")}
+                    >
+                      Start / end frames
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={inputMode === "references"}
+                      onClick={() => setInputMode("references")}
+                    >
+                      Reference material
+                    </button>
+                  </div>
+                  {inputMode === "references" && (
+                    <>
+                      <p className="video-hint">
+                        Keep your character, product or style consistent across
+                        scenes.
+                      </p>
+                      <details className="video-help">
+                        <summary>Supported files & model guidance</summary>
+                        <p>{model.description}</p>
+                        <p>
+                          Up to 12 references, 20 MB per file and 60 MB total.
+                          Reference support varies by provider. Only the active
+                          input mode is sent.
+                        </p>
+                      </details>
+                      {["image", "video", "audio"]
+                        .filter((kind) =>
+                          model.input_modalities?.some((m) => m.type === kind),
+                        )
+                        .map((kind) => (
+                          <div key={kind} className="video-reference-upload">
+                            <label className="block">
+                              Add {kind} reference
+                              <input
+                                type="file"
+                                aria-label={`Upload ${kind} reference`}
+                                accept={
+                                  kind === "image"
+                                    ? "image/png,image/jpeg,image/webp"
+                                    : kind === "video"
+                                      ? "video/mp4,video/webm"
+                                      : "audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/ogg"
+                                }
+                                onChange={(e) => {
+                                  if (e.target.files?.[0])
+                                    void frame(
+                                      `ref:${kind}:${crypto.randomUUID()}`,
+                                      e.target.files[0],
+                                    );
+                                  e.target.value = "";
+                                }}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              className={controls}
+                              onClick={() => {
+                                setLibraryRole(
                                   `ref:${kind}:${crypto.randomUUID()}`,
-                                  e.target.files[0],
                                 );
-                              e.target.value = "";
-                            }}
-                          />
-                        </label>
+                                setLibrarySelection([]);
+                                setLibraryError("");
+                              }}
+                            >
+                              Choose {kind} reference from library
+                            </button>
+                          </div>
+                        ))}
+                      <div className="flex flex-wrap gap-3">
+                        {Object.entries(frames)
+                          .filter(([role]) => role.startsWith("ref:"))
+                          .map(([role, url], i) => (
+                            <div key={role} className="video-reference-card">
+                              <p>
+                                Reference {i + 1} · {role.split(":")[1]}
+                              </p>
+                              {role.startsWith("ref:image:") ? (
+                                <img
+                                  src={url}
+                                  alt={`Reference ${i + 1}`}
+                                  className="h-28 w-full object-contain"
+                                />
+                              ) : role.startsWith("ref:video:") ? (
+                                <video src={url} controls className="w-full" />
+                              ) : (
+                                <audio src={url} controls className="w-full" />
+                              )}
+                              <button
+                                type="button"
+                                className={controls}
+                                onClick={() => void frame(role)}
+                              >
+                                Remove reference {i + 1}
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+                {inputMode === "frames" &&
+                  model.supported_frame_images
+                    ?.filter((r) => ["first_frame", "last_frame"].includes(r))
+                    .map((role) => (
+                      <div key={role} className="video-frame-card">
+                        <strong>
+                          {role === "first_frame" ? "Start frame" : "End frame"}
+                        </strong>
+                        {!frames[role] && (
+                          <div
+                            className="video-frame-placeholder"
+                            aria-hidden="true"
+                          >
+                            ＋
+                          </div>
+                        )}
+                        <input
+                          className="block max-w-full"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) =>
+                            void frame(role, e.target.files?.[0])
+                          }
+                        />
                         <button
                           type="button"
                           className={controls}
                           onClick={() => {
-                            setLibraryRole(
-                              `ref:${kind}:${crypto.randomUUID()}`,
-                            );
+                            setLibraryRole(role);
                             setLibrarySelection([]);
                             setLibraryError("");
                           }}
                         >
-                          Choose {kind} reference from library
+                          Choose {role === "first_frame" ? "first" : "last"}{" "}
+                          frame from library
                         </button>
+                        {frames[role] && (
+                          <>
+                            <img
+                              src={frames[role]}
+                              className="video-frame-preview"
+                              alt={role}
+                            />
+                            <button
+                              className={controls}
+                              onClick={() => void frame(role)}
+                            >
+                              Remove frame
+                            </button>
+                          </>
+                        )}
                       </div>
                     ))}
-                  <div className="flex flex-wrap gap-3">
-                    {Object.entries(frames)
-                      .filter(([role]) => role.startsWith("ref:"))
-                      .map(([role, url], i) => (
-                        <div
-                          key={role}
-                          className="w-48 rounded border border-ui-panel-border p-2"
-                        >
-                          <p>
-                            Reference {i + 1} · {role.split(":")[1]}
-                          </p>
-                          {role.startsWith("ref:image:") ? (
-                            <img
-                              src={url}
-                              alt={`Reference ${i + 1}`}
-                              className="h-28 w-full object-contain"
-                            />
-                          ) : role.startsWith("ref:video:") ? (
-                            <video src={url} controls className="w-full" />
-                          ) : (
-                            <audio src={url} controls className="w-full" />
-                          )}
-                          <button
-                            type="button"
-                            className={controls}
-                            onClick={() => void frame(role)}
-                          >
-                            Remove reference {i + 1}
-                          </button>
-                        </div>
-                      ))}
-                  </div>
-                </>
-              )}
-            </div>
-            {inputMode === "frames" &&
-              model.supported_frame_images
-                ?.filter((r) => ["first_frame", "last_frame"].includes(r))
-                .map((role) => (
-                  <div key={role} className="block">
-                    {role.replaceAll("_", " ")}
-                    <input
-                      className="block max-w-full"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => void frame(role, e.target.files?.[0])}
-                    />
-                    <button
-                      type="button"
-                      className={controls}
-                      onClick={() => {
-                        setLibraryRole(role);
-                        setLibrarySelection([]);
-                        setLibraryError("");
-                      }}
-                    >
-                      Choose {role === "first_frame" ? "first" : "last"} frame
-                      from library
-                    </button>
-                    {frames[role] && (
-                      <>
-                        <img
-                          src={frames[role]}
-                          className="h-24 max-w-40 object-contain"
-                          alt={role}
-                        />
-                        <button
-                          className={controls}
-                          onClick={() => void frame(role)}
-                        >
-                          Remove frame
-                        </button>
-                      </>
-                    )}
-                  </div>
-                ))}
-          </div>
-          <label className="block">
-            Video prompt
-            <textarea
-              className={`${controls} mt-1 block min-h-28 w-full`}
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe the action, camera movement and atmosphere…"
-            />
-          </label>
-          <button
-            className={controls}
-            disabled={busy || !prompt.trim()}
-            onClick={() => void submit()}
-          >
-            {busy ? "Submitting once…" : "Generate video"}
-          </button>
-          <p className="text-xs">
-            {model.id}. Settings are remembered. Model availability and allowed
-            setting combinations depend on your provider. Editing and extension
-            are not exposed here. Reference support is provider-specific.
-          </p>
-        </>
-      )}
-      {error && (
-        <p role="alert" className="rounded border p-3">
-          {error}
-        </p>
-      )}
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Local videos and tasks</h2>
-        <button className={controls} onClick={() => void refreshJobs()}>
-          Refresh status
-        </button>
-      </div>
-      <p className="text-xs">
-        Status refreshes every 30 seconds while this page is open. Reopening
-        resumes existing jobs without resubmitting. Files are saved under
-        ~/OpenArtCraftStudio/video_generations.
-      </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {jobs.map((job) => (
-          <article
-            key={job.id}
-            className="space-y-2 rounded border border-ui-controls-border p-3"
-          >
-            <h3>{job.model}</h3>
-            <p role="status">
-              {job.status}
-              {job.cost_usd != null
-                ? ` · $${job.cost_usd.toFixed(4)}`
-                : " · cost unknown"}
+              </div>
+              <h2 className="video-section-title">
+                03 <span>Describe your scene</span>
+              </h2>
+              <label className="video-prompt-label">
+                <span className="sr-only">Video prompt</span>
+                <textarea
+                  className={`${controls} mt-1 block min-h-28 w-full`}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="Describe the action, camera movement and atmosphere…"
+                />
+              </label>
+              <button
+                className="video-generate"
+                disabled={busy || !prompt.trim()}
+                onClick={() => void submit()}
+              >
+                {busy ? "Submitting once…" : "Generate video"}
+              </button>
+              <p className="video-hint video-charge-note">
+                API charges apply when you generate. Settings are saved for this
+                model.
+              </p>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="rounded border p-3">
+              {error}
             </p>
-            {job.asset_url && (
-              <video
-                controls
-                preload="metadata"
-                src={job.asset_url}
-                className="w-full"
-              />
-            )}
-            <p className="whitespace-pre-wrap text-sm">{job.prompt}</p>
-            {job.error && <p role="alert">{job.error}</p>}
-            <p className="break-all text-xs">{job.id}</p>
-          </article>
-        ))}
+          )}
+        </div>
+        <aside className="video-results">
+          <div className="video-results-header">
+            <div>
+              <span className="video-eyebrow">YOUR CREATIONS</span>
+              <h2>Videos & activity</h2>
+            </div>
+            <button className={controls} onClick={() => void refreshJobs()}>
+              Refresh status
+            </button>
+          </div>
+          <p className="video-hint">
+            Your clips are saved locally. Active jobs update automatically.
+          </p>
+          {jobs.length === 0 && (
+            <div className="video-empty">
+              <div className="video-empty-art" aria-hidden="true">
+                <span>▶</span>
+              </div>
+              <h3>Your next scene starts here</h3>
+              <p>
+                Choose a model, add an image or reference, and describe what
+                happens next.
+              </p>
+              <div className="video-empty-tags">
+                <span>Character stories</span>
+                <span>Product films</span>
+                <span>Cinematic scenes</span>
+              </div>
+            </div>
+          )}
+          <div className="video-job-grid">
+            {jobs.map((job) => (
+              <article key={job.id} className="video-job-card">
+                <h3>{job.model}</h3>
+                <p role="status">
+                  {job.status}
+                  {job.cost_usd != null
+                    ? ` · $${job.cost_usd.toFixed(4)}`
+                    : " · cost unknown"}
+                </p>
+                {job.asset_url && (
+                  <video
+                    controls
+                    preload="metadata"
+                    src={job.asset_url}
+                    className="w-full"
+                  />
+                )}
+                <p className="whitespace-pre-wrap text-sm">{job.prompt}</p>
+                {job.error && <p role="alert">{job.error}</p>}
+                <p className="break-all text-xs">{job.id}</p>
+              </article>
+            ))}
+          </div>
+        </aside>
       </div>
       <GalleryModal
         key={libraryRole || "closed"}

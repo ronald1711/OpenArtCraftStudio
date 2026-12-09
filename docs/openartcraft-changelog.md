@@ -1,5 +1,14 @@
 # OpenArtCraftStudio changes
 
+## 2026-12-09 — Video studio layout
+
+- Reorganized video creation into a compact composer and a separate results/activity area.
+- Added three clear steps, collapsible model discovery/output settings, a segmented frame/reference selector, and media cards.
+- Added an original empty-state illustration, a prominent generate action, visible keyboard focus and responsive single-column layout below 900px.
+- Styling follows the existing light/dark theme tokens; generation and provider behavior are unchanged.
+- Validation: production frontend/native builds and bundle signature passed. Installed Mac app visually checked in frame and reference modes, expanded settings, and selected a library image into the new reference card. No paid generation.
+
+
 ## 2026-12-09 — Video reference material
 
 - Added separate Frames/Reference material modes inspired by public workflow descriptions, with original controls and existing provider connections.
