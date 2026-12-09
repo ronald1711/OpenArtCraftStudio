@@ -163,7 +163,7 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
       hasContent={hasContent}
       emptyStateTitle="Create Image"
       emptyStateSubtitle="Add a prompt, then generate"
-      bottomOffset={promptHeight + 40}
+      bottomOffset={promptHeight + 88}
       listContent={
         <DesktopGenerationGallery
           inProgressJobs={feed.inProgress}
@@ -180,11 +180,11 @@ const TextToImage = ({ imageMediaId, imageUrl }: TextToImageProps) => {
           lastViewedId={lastViewedId}
           enableMakeVideo
           selectable
-          selectionBarBottomOffset={promptHeight + 32}
+          selectionBarBottomOffset={promptHeight + 80}
         />
       }
       promptBox={
-        <div className="fixed bottom-4 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 px-2 sm:px-4">
+        <div className="fixed bottom-16 2xl:bottom-4 left-1/2 z-20 w-full max-w-5xl -translate-x-1/2 px-2 sm:px-4">
           <div ref={promptContentRef}>
             <PromptBoxImage
               useJobContext={() => {
