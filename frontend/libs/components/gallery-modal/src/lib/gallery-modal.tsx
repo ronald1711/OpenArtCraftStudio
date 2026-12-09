@@ -285,6 +285,7 @@ interface GalleryModalProps {
   /** Images kept on this computer (made without an account), listed with the library's items,
    *  or on their own when nobody is signed in. */
   localItems?: GalleryItem[];
+  allowLocalSelection?: boolean;
   onDownloadClicked?: (url: string, mediaClass?: string, model?: string) => Promise<void>;
   onAddToSceneClicked?: (
     url: string,
@@ -590,6 +591,7 @@ export const GalleryModal = React.memo(
     useSelectedLoading,
     onLoginClick,
     localItems,
+    allowLocalSelection = false,
     onDownloadClicked,
     onAddToSceneClicked,
     isOpen,
@@ -1575,7 +1577,7 @@ export const GalleryModal = React.memo(
     const handleItemClick = useCallback(
       (item: GalleryItem) => {
         if (mode === "select" && onSelectItem) {
-          if (disabledItemIds.includes(item.id) || isLocalGeneration(item.id)) return;
+          if (disabledItemIds.includes(item.id) || (isLocalGeneration(item.id) && !allowLocalSelection)) return;
           onSelectItem(item.id);
         } else if (bulkSelectionMode) {
           toggleBulkSelect(item.id);
@@ -1589,6 +1591,7 @@ export const GalleryModal = React.memo(
         mode,
         onSelectItem,
         disabledItemIds,
+        allowLocalSelection,
         bulkSelectionMode,
         toggleBulkSelect,
       ],

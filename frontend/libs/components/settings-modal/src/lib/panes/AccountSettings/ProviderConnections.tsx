@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@storyteller/ui-button";
 import { Input } from "@storyteller/ui-input";
 
+type ProviderModel = { id: string; name: string; image_support: boolean | null; catalog_only: boolean };
 type Config = { provider_id: string; endpoint: string; model_prefix: string; model_override: string };
 type Profile = { id: string; name: string; config: Config; has_key: boolean };
 type Profiles = { active_id: string; profiles: Profile[] };
@@ -19,6 +20,24 @@ export const ProviderConnections = () => {
   const [key, setKey] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [models, setModels] = useState<ProviderModel[]>([]);
+  const [modelStatus, setModelStatus] = useState("");
+  const [modelSearch, setModelSearch] = useState("");
+  const [modelRefresh, setModelRefresh] = useState(0);
+  const [loadingModels, setLoadingModels] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setModels([]); setModelStatus(""); setModelSearch("");
+    if (!draft) return;
+    setLoadingModels(true);
+    const timer = setTimeout(() => {
+      invoke<ProviderModel[]>("provider_models_command", { config: { ...draft.config, provider_id: draft.id } })
+        .then(data => { if (!cancelled) { setModels(data); setModelStatus(`${data.length} models received. Image support may be unknown. Catalog models are not verified against your gateway account.`); } })
+        .catch(e => { if (!cancelled) setModelStatus(String(e)); })
+        .finally(() => { if (!cancelled) setLoadingModels(false); });
+    }, 400);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [draft?.id, draft?.config.endpoint, draft?.config.model_prefix, modelRefresh]);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const loadCatalog = async (refresh = false) => {
     setLoadingCatalog(true);
@@ -44,7 +63,7 @@ export const ProviderConnections = () => {
     setBusy(true); setStatus("");
     try {
       const data = await invoke<Profiles>("provider_profiles_command", args);
-      setSaved(data); setKey("");
+      setSaved(data); setKey(""); setModelRefresh(n => n + 1);
       setDraft(previous => data.profiles.find(p => p.id === previous?.id) ?? previous);
       setStatus(message);
     } catch (e) { setStatus(String(e)); }
@@ -74,6 +93,13 @@ export const ProviderConnections = () => {
       <label htmlFor="provider-endpoint">Image endpoint</label><Input id="provider-endpoint" value={draft.config.endpoint} onChange={e => field("endpoint", e.target.value)} placeholder="https://provider.example/v1/images/generations" />
       <p>{draft.id === "openrouter" ? "Leave empty for direct OpenRouter. Use your OpenRouter key." : "Enter the full OpenAI-compatible image endpoint ending in /images/generations. Catalog chat endpoints are not filled in automatically."}</p>
       <label htmlFor="provider-prefix">Model prefix</label><Input id="provider-prefix" value={draft.config.model_prefix} onChange={e => field("model_prefix", e.target.value)} placeholder="Optional; openrouter/ for 9router" />
+      <div className="flex items-center justify-between"><label htmlFor="available-provider-model">Available models</label><Button type="button" disabled={loadingModels} onClick={() => setModelRefresh(n => n + 1)}>Refresh models</Button></div>
+      <label htmlFor="model-search">Search models</label><Input id="model-search" value={modelSearch} onChange={e => setModelSearch(e.target.value)} placeholder="Filter by model name or ID" />
+      <select id="available-provider-model" className="rounded border border-ui-controls-border bg-ui-controls p-2 text-base-fg" value={models.some(m => m.id === draft.config.model_override) ? draft.config.model_override : ""} onChange={e => field("model_override", e.target.value)} disabled={loadingModels || models.length === 0}>
+        <option value="">Choose a model or enter an ID below</option>
+        {models.filter(m => `${m.id} ${m.name}`.toLowerCase().includes(modelSearch.toLowerCase())).map(m => <option key={m.id} value={m.id} disabled={m.image_support === false}>{m.name} — {m.id}{m.image_support === true ? " · image output" : m.image_support === false ? " · no image output" : " · image support unknown"}{m.catalog_only ? " · public catalog" : ""}</option>)}
+      </select>
+      <p role="status" aria-live="polite">{loadingModels ? "Loading models…" : modelStatus}</p>
       <label htmlFor="provider-model">Provider image model ID</label><Input id="provider-model" value={draft.config.model_override} onChange={e => field("model_override", e.target.value)} placeholder="Exact image model ID; blank uses the image model selected in the app" />
       <p>This model ID overrides the model selector. The provider must support the requested size and options. Responses must contain base64 image data. Reference images require input_references support.</p>
       <label htmlFor="provider-key">API key for {draft.name}</label><Input id="provider-key" type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} placeholder={draft.has_key ? "Saved securely on this Mac; leave blank to keep" : "Paste this provider’s API key"} />

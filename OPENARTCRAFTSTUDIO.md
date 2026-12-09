@@ -51,3 +51,13 @@ Settings → Accounts → Provider connections loads the provider directory from
 Select a provider, enter its full compatible `/images/generations` endpoint, exact image model ID and its own API key. OpenRouter can use an empty endpoint for its native image API. Save a connection, then activate the saved connection. In Create Image choose **Configured provider**. The model override is the actual model sent, regardless of the model name shown by the base selector. The provider must support the requested options and base64 image responses; references additionally require `input_references`. Native non-compatible APIs require an adapter and are not implemented by importing their catalog entry.
 
 The existing connection is migrated without changing its destination or key. Each profile has a separate secret in a private local file; key material is never returned to the frontend. A changed endpoint requires a new key. Profiles cannot be changed while queued or running image requests exist. Catalog refresh never changes saved connections. Usage rows identify the selected profile.
+
+### Automatic model discovery
+
+Selecting a provider or saved connection fetches its models automatically. Saved endpoint-bound keys stay in Rust; changing an endpoint never sends the old key to the new destination. Public catalog discovery sends no key. Save a new key/endpoint to retry authenticated discovery. Available models can be searched and selected, with manual model IDs still supported when a provider lacks a compatible models API. Selection fills the draft; save the connection to apply it.
+
+The configured image endpoint's sibling `/models` is used for compatible APIs. Direct OpenRouter requests image-output models. 9router connections with the `openrouter/` prefix supplement the gateway's chat-only list with OpenRouter's public image catalog, preserving the routing prefix. Supplemental entries are labelled “public catalog”; they are not a guarantee of account access, pricing, or image-endpoint compatibility. Known text-only models are disabled; unknown capability is labelled explicitly. Refresh models reloads the list; stale responses from previously selected providers are ignored.
+
+### Local images as references
+
+The reference deck's Library / Select Image picker includes locally kept generations. It reads a selected image through the app's asset protocol and uses the existing reference-file upload flow, rather than treating a local ID as a cloud media token. Other library consumers retain their previous local-selection restrictions.

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GalleryItem, GalleryModal } from "@storyteller/ui-gallery-modal";
 import { type UploadMediaFn } from "@storyteller/api";
-import { downloadFileFromUrl } from "@storyteller/tauri-api";
+import { localGenerationsToGalleryItems } from "@storyteller/ui-generation-list";
+import { downloadFileFromUrl, useLocalGenerations, isLocalGeneration } from "@storyteller/tauri-api";
 import { toast } from "@storyteller/ui-toaster";
 import { UploaderStates } from "@storyteller/common";
 import {
@@ -158,6 +159,8 @@ export function useDeckMedia<
     null,
   );
 
+  const localImages = useLocalGenerations();
+  const localGalleryItems = useMemo(() => localGenerationsToGalleryItems(localImages), [localImages]);
   const [isGalleryModalOpen, setIsGalleryModalOpen] = useState(false);
   const [galleryTarget, setGalleryTarget] = useState<
     "start" | "end" | "video" | "audio"
@@ -250,7 +253,7 @@ export function useDeckMedia<
     setIsGalleryModalOpen(true);
   };
 
-  const processImageFiles = (
+  const processImageFiles = async (
     files: File[],
     uploadTarget: "start" | "end",
   ) => {
@@ -265,7 +268,7 @@ export function useDeckMedia<
         ? files.slice(0, 1)
         : files.slice(0, availableSlots);
 
-    filesToProcess.forEach(async (file) => {
+    for (const file of filesToProcess) {
       // Register the slot synchronously (spinner card + slot accounting)…
       const entryId = randomId();
       if (uploadTarget === "end") {
@@ -341,7 +344,7 @@ export function useDeckMedia<
       } else {
         commit("");
       }
-    });
+    }
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -551,6 +554,28 @@ export function useDeckMedia<
   };
 
   const handleGalleryImages = async (selectedItems: GalleryItem[]) => {
+    // Reuse the normal file/reference upload flow: local IDs are not cloud media tokens.
+    if (selectedItems.some(item => isLocalGeneration(item.id))) {
+      setIsProcessingGallery(true);
+      try {
+        const limit = galleryTarget === "end" ? 1 : Math.max(0, maxImages - referenceImages.length);
+        const chosen = selectedItems.slice(0, limit);
+        const files: File[] = [];
+        for (const item of chosen.filter(item => isLocalGeneration(item.id))) {
+          if (!item.fullImage) throw new Error("Local image has no file URL");
+          const response = await fetch(item.fullImage);
+          if (!response.ok) throw new Error("Cannot read the local image");
+          const blob = await response.blob();
+          files.push(new File([blob], `${item.id}.${blob.type.split("/")[1] || "png"}`, { type: blob.type || "image/png" }));
+        }
+        const remote = chosen.filter(item => !isLocalGeneration(item.id));
+        if (remote.length) await handleGalleryImages(remote);
+        await processImageFiles(files, galleryTarget === "end" ? "end" : "start");
+        handleGalleryClose();
+      } catch (error) { toast.error(`Could not use local image: ${String(error)}`); }
+      finally { setIsProcessingGallery(false); }
+      return;
+    }
     if (galleryTarget === "video") {
       // Snapshot committed state at call time to avoid re-reading a stale
       // ref after removes.
@@ -800,6 +825,8 @@ export function useDeckMedia<
       isOpen={!!isGalleryModalOpen}
       onClose={handleGalleryClose}
       mode="select"
+      localItems={localGalleryItems}
+      allowLocalSelection
       selectedItemIds={selectedGalleryImages}
       disabledItemIds={disabledGalleryIds}
       onSelectItem={handleImageSelect}
