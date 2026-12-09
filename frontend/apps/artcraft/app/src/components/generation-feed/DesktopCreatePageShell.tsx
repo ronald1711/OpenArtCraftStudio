@@ -57,7 +57,7 @@ export function DesktopCreatePageShell({
   }, [hasContent, splashState]);
 
   return (
-    <div className="flex h-[calc(100vh-56px)] w-full bg-ui-background text-white">
+    <div className="flex h-[calc(100vh-56px)] w-full bg-ui-background text-base-fg">
       <div className="relative h-full w-full">
         {hasContent && (
           <div
